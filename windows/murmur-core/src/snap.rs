@@ -43,6 +43,11 @@ pub fn similarity(a: &[char], b: &[char]) -> f64 {
     if a.is_empty() || b.is_empty() {
         return 0.0;
     }
+    // Half-cost vowel slips only in longer words (>= 7) and never on either word's first vowel:
+    // "Allen"/"Ellen", "Karen"/"Karin" stay distinct names.
+    let half = m >= 7;
+    let fa = a.iter().position(|&c| is_vowel(c));
+    let fb = b.iter().position(|&c| is_vowel(c));
     let mut prev: Vec<f64> = (0..=b.len()).map(|x| x as f64).collect();
     for i in 1..=a.len() {
         let mut cur = vec![0.0; b.len() + 1];
@@ -50,7 +55,7 @@ pub fn similarity(a: &[char], b: &[char]) -> f64 {
         for j in 1..=b.len() {
             let sub = if a[i - 1] == b[j - 1] {
                 0.0
-            } else if is_vowel(a[i - 1]) && is_vowel(b[j - 1]) {
+            } else if half && Some(i - 1) != fa && Some(j - 1) != fb && is_vowel(a[i - 1]) && is_vowel(b[j - 1]) {
                 0.5
             } else {
                 1.0
