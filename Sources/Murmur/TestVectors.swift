@@ -586,6 +586,11 @@ enum TestVectors {
         ([], "Stephen said hi.", nil, "ask Steven and Stefan"),
         ([], "Stephen said hi. Stephen again.", nil, "ask Steven and Stefan"),
         ([], "kubectl get pods; kubectl apply", nil, "run kubectel get pods"),
+        // short names: a one-vowel difference is a different name (no snap); long names still snap on a vowel slip
+        ([], "Notes from Allen.", nil, "ask ellen and Ellen today"),
+        ([], "Karen said hi.", nil, "ask karin and Karin today"),
+        (["Nolan"], nil, nil, "ask nolen and Nolen today"),
+        ([], "Dr. Waldron", nil, "ask waldren today"),
     ]
 
     static func snapCases() -> [[String: Any]] {

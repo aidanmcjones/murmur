@@ -215,5 +215,41 @@
     "terms" : [
 
     ]
+  },
+  {
+    "after" : null,
+    "before" : "Notes from Allen.",
+    "expected" : "ask ellen and Ellen today",
+    "input" : "ask ellen and Ellen today",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Karen said hi.",
+    "expected" : "ask karin and Karin today",
+    "input" : "ask karin and Karin today",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "ask nolen and Nolen today",
+    "input" : "ask nolen and Nolen today",
+    "terms" : [
+      "Nolan"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Dr. Waldron",
+    "expected" : "ask Waldron today",
+    "input" : "ask waldren today",
+    "terms" : [
+
+    ]
   }
 ]

@@ -29,11 +29,15 @@ enum Snap {
         if m == 0 { return 1 }
         if a.isEmpty || b.isEmpty { return 0 }
         let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+        // Half-cost vowel slips only in longer words (>= 7) and never on either word's first vowel:
+        // "Allen"/"Ellen", "Karen"/"Karin" stay distinct names.
+        let half = m >= 7
+        let fa = a.firstIndex(where: { vowels.contains($0) }) ?? -1, fb = b.firstIndex(where: { vowels.contains($0) }) ?? -1
         var prev = (0...b.count).map(Double.init)
         for i in 1...a.count {
             var cur = [Double(i)] + Array(repeating: 0.0, count: b.count)
             for j in 1...b.count {
-                let sub: Double = a[i - 1] == b[j - 1] ? 0 : (vowels.contains(a[i - 1]) && vowels.contains(b[j - 1]) ? 0.5 : 1)
+                let sub: Double = a[i - 1] == b[j - 1] ? 0 : (half && i - 1 != fa && j - 1 != fb && vowels.contains(a[i - 1]) && vowels.contains(b[j - 1]) ? 0.5 : 1)
                 cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + sub)
             }
             prev = cur
