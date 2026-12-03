@@ -153,6 +153,7 @@ enum Headless {
         let realOut = dup(STDOUT_FILENO)
         dup2(STDERR_FILENO, STDOUT_FILENO)
         if Settings.asrEngine == .fast { await ParakeetEngine.shared.load() }  // test harness: wait for the model
+        if Settings.provider == .local { await LocalLLM.shared.ensureRunning() }  // and for the cleanup model
         let bid = val("--bundle-id") ?? ""
         guard let samples = try? Resample.loadFile(URL(fileURLWithPath: file)), !samples.isEmpty else {
             FileHandle.standardError.write(Data("murmur: cannot read \(file)\n".utf8)); return 1

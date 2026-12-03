@@ -45,6 +45,11 @@ enum AsrEngine: String {
     case fast, accurate
 }
 
+/// Local cleanup model. Revert to the previous model with `defaults write <bundle id> cleanupModel qwen3-4b`.
+enum CleanupModel: String {
+    case s1Mini = "s1-mini", qwen3 = "qwen3-4b"
+}
+
 /// Keycodes + device-dependent flag bits for modifier keys, so left/right are distinguishable.
 enum KeyInfo {
     static let modifierBits: [Int: UInt64] = [
@@ -69,6 +74,9 @@ enum Settings {
     static var asrEngine: AsrEngine {
         get { AsrEngine(rawValue: UserDefaults.standard.string(forKey: "asrEngine") ?? "") ?? .fast }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "asrEngine") }
+    }
+    static var cleanupModel: CleanupModel {
+        CleanupModel(rawValue: UserDefaults.standard.string(forKey: "cleanupModel") ?? "") ?? .s1Mini
     }
     static var useFn: Bool {
         get { UserDefaults.standard.object(forKey: "useFn") as? Bool ?? true }

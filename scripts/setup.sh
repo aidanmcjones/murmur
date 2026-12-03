@@ -2,7 +2,8 @@
 # One-shot, non-interactive installer for Murmur on Apple Silicon. Safe to re-run.
 #   scripts/setup.sh [--prefix DIR] [--no-open] [--accurate] [--force]
 # Env: MURMUR_SUPPORT_DIR (data folder, default ~/Library/Application Support/Murmur; for tests),
-#      MURMUR_SKIP_MODEL=1 (skip the 2.5 GB cleanup model), MURMUR_SKIP_LLM=1 (skip llama.cpp and the model).
+#      MURMUR_SKIP_MODEL=1 (skip the cleanup model), MURMUR_SKIP_LLM=1 (skip llama.cpp and the model),
+#      MURMUR_QWEN=1 (also fetch the previous 2.5 GB Qwen3-4B cleanup model; `defaults write com.aidanjones.murmur cleanupModel qwen3-4b`).
 # Exit codes: 0 ok, 2 unsupported system or bad usage, 3 Xcode Command Line Tools being installed, 4 download failed.
 set -euo pipefail
 CALLER_PWD="$PWD"
@@ -11,6 +12,11 @@ cd "$(dirname "$0")/.."
 LLAMA_TAG="b11429"
 LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-macos-arm64.tar.gz"
 LLAMA_SHA256="740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459"
+# S1-mini by Superwhisper (default cleanup model), pinned to a repo commit.
+S1_NAME="s1-mini-q4_k_m.gguf"
+S1_URL="https://huggingface.co/superwhisper/s1-mini-GGUF/resolve/34add00a48a2e5d24e5a4ee5405a99620a3a240c/s1-mini-q4_k_m.gguf"
+S1_SIZE=484219808
+S1_SHA256="3b41ebe2502cbd03e811d5d16b022f5ab551eda58d62597d152f89535003c634"
 MODEL_NAME="qwen3-4b-instruct-2507-q4_K_M.gguf"
 MODEL_URL="https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
 MODEL_SIZE=2497281120
@@ -103,7 +109,11 @@ else
   if [ "${MURMUR_SKIP_MODEL:-0}" = 1 ]; then
     say "Skipping the cleanup model (MURMUR_SKIP_MODEL=1)"
   else
-    fetch_big "$MODEL_URL" "$SUPPORT/models/$MODEL_NAME" "$MODEL_SIZE" "$MODEL_SHA256"
+    fetch_big "$S1_URL" "$SUPPORT/models/$S1_NAME" "$S1_SIZE" "$S1_SHA256"
+    # Qwen3-4B is optional now; an existing copy is kept (and re-verified) so the setting can switch back.
+    if [ "${MURMUR_QWEN:-0}" = 1 ] || [ -f "$SUPPORT/models/$MODEL_NAME" ] || [ -f "$SUPPORT/models/$MODEL_NAME.part" ]; then
+      fetch_big "$MODEL_URL" "$SUPPORT/models/$MODEL_NAME" "$MODEL_SIZE" "$MODEL_SHA256"
+    fi
   fi
 fi
 

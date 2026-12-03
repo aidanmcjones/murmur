@@ -32,6 +32,23 @@ enum Cleanup {
 
     static func wrap(_ raw: String) -> String { "<<<\n\(raw)\n>>>" }
 
+    // MARK: S1-mini by Superwhisper (native input format from its model card; no vocabulary slot exists)
+    static let s1System = Res.text("s1_system_prompt", "txt").trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Control line + transcript: semi-casual for messaging apps, semi-formal otherwise; email layout for email apps.
+    static func s1User(_ raw: String, bundleId: String, name: String) -> String {
+        let key = styleKey(bundleId: bundleId, name: name)
+        let styling = key == "messaging" ? "semi-casual" : "semi-formal"
+        let context = key == "email" ? "email" : "general"
+        return "[Styling: \(styling)] [Structure: prose] [Context: \(context)]\n\(raw)"
+    }
+    static func s1Messages(_ raw: String, bundleId: String, name: String) -> [[String: Any]] {
+        [["role": "system", "content": s1System], ["role": "user", "content": s1User(raw, bundleId: bundleId, name: name)]]
+    }
+    /// S1-mini is trained with thinking off and greedy decoding (temperature 0 is always sent).
+    static let s1Extra: [String: Any] = ["chat_template_kwargs": ["enable_thinking": false]]
+    /// True when cleanup goes to the local server running S1-mini (the default `cleanupModel`).
+    static var s1Active: Bool { Settings.provider == .local && LocalLLM.model()?.kind == .s1Mini }
+
     /// Few-shot (transcript, cleaned) pairs shared with the eval harness.
     static let fewShot: [[String: String]] = {
         let pairs = (try? JSONSerialization.jsonObject(with: Data(Res.text("fewshot", "json").utf8))) as? [[String]] ?? []
@@ -42,15 +59,76 @@ enum Cleanup {
         UserDefaults.standard.string(forKey: "ollamaModel") ?? "qwen3:4b-instruct-2507-q4_K_M"
     }
 
-    // MARK: drift guard (mirrors eval/fmt_eval.py guard())
+    // MARK: drift guard (mirrored by windows/murmur-core cleanup.rs guard_output; cases in shared/test-vectors/guard.json)
     private static let numWords = ["zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
                                    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10"]
-    static func normWords(_ s: String) -> [String] {
+    /// Spoken-number vocabulary: a run of these may be written as digits ("three hundred sixty five" -> "365").
+    static let numberWords: Set<String> = Set(("zero oh one two three four five six seven eight nine ten eleven twelve " +
+        "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty " +
+        "ninety hundred thousand million billion trillion first second third fourth fifth sixth seventh eighth ninth " +
+        "tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth " +
+        "thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth hundredth thousandth percent dollar " +
+        "dollars cent cents point").split(separator: " ").map(String.init))
+    /// Alone, these are ordinary words ("one of them", "a second", "point taken") and stay literal.
+    private static let weakNumberWords: Set<String> = ["oh", "point", "percent", "dollar", "dollars", "cent", "cents",
+                                                       "second", "1", "first"]
+    private static let sIs: Set<String> = Set(("it that what who where when how why there here he she this everything " +
+        "nothing someone somebody everyone everybody something").split(separator: " ").map(String.init))
+    /// Contractions (with and without the apostrophe ASR often drops) and their expansions; both sides are expanded.
+    private static let contractions: [String: String] = [
+        "can't": "can not", "won't": "will not", "shan't": "shall not", "cannot": "can not", "ain't": "is not",
+        "let's": "let us", "dont": "do not", "doesnt": "does not", "didnt": "did not", "cant": "can not",
+        "wont": "will not", "isnt": "is not", "arent": "are not", "wasnt": "was not", "werent": "were not",
+        "havent": "have not", "hasnt": "has not", "hadnt": "had not", "couldnt": "could not", "wouldnt": "would not",
+        "shouldnt": "should not", "im": "i am", "ive": "i have", "youre": "you are", "youve": "you have",
+        "youll": "you will", "theyre": "they are", "theyve": "they have", "weve": "we have", "thats": "that is",
+        "whats": "what is", "theres": "there is", "heres": "here is", "hes": "he is", "shes": "she is", "its": "it is",
+        "wheres": "where is", "whos": "who is", "hows": "how is", "lets": "let us", "gonna": "going to",
+        "wanna": "want to", "gotta": "got to"]
+    private static let contractionSuffixes = [("n't", " not"), ("'re", " are"), ("'ve", " have"), ("'ll", " will"),
+                                              ("'m", " am"), ("'d", " would")]
+    static func expandContraction(_ w: String) -> [String] {
+        if let e = contractions[w] { return e.split(separator: " ").map(String.init) }
+        for (suf, rep) in contractionSuffixes where w.hasSuffix(suf) && w.count > suf.count {
+            return (String(w.dropLast(suf.count)) + rep).split(separator: " ").map(String.init)
+        }
+        if w.hasSuffix("'s"), sIs.contains(String(w.dropLast(2))) { return [String(w.dropLast(2)), "is"] }
+        return [w]
+    }
+
+    enum TokKind { case word, number, digit }
+    /// Lowercased words with contractions expanded; zero-ten become digits; each token tagged word / number word / digits.
+    static func guardTokens(_ s: String) -> [(String, TokKind)] {
         let lowered = s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: #"\b([ap])\.m\."#, with: "$1m", options: .regularExpression)
         let cleaned = lowered.unicodeScalars.map { c -> Character in
             (CharacterSet.alphanumerics.contains(c) || c == "'" || c == "%" || c == "_") ? Character(c) : " "
         }
-        return String(cleaned).split(separator: " ").map { numWords[String($0)] ?? String($0) }
+        var out: [(String, TokKind)] = []
+        for piece in String(cleaned).split(separator: " ") {
+            let trimmed = piece.trimmingCharacters(in: CharacterSet(charactersIn: "'"))
+            for w in expandContraction(trimmed.isEmpty ? String(piece) : trimmed) {
+                if w.contains(where: \.isNumber) { out.append((w, .digit)) }
+                else if numberWords.contains(w) { out.append((numWords[w] ?? w, .number)) }
+                else { out.append((w, .word)) }
+            }
+        }
+        return out
+    }
+
+    /// Each run of number words and/or digit tokens not literally in the raw text becomes one "#", so "eighteen thirty"
+    /// matches "1830" and "two thirty" matches "2:30". Digits already in the raw text stay literal.
+    static func canonical(_ toks: [(String, TokKind)], rawDigits: Set<String>) -> [String] {
+        func numeric(_ t: (String, TokKind)) -> Bool { t.1 == .number || (t.1 == .digit && !rawDigits.contains(t.0)) }
+        var out: [String] = [], i = 0
+        while i < toks.count {
+            guard numeric(toks[i]) else { out.append(toks[i].0); i += 1; continue }
+            var j = i
+            while j < toks.count, numeric(toks[j]) { j += 1 }
+            out.append(j - i == 1 && toks[i].1 == .number && weakNumberWords.contains(toks[i].0) ? toks[i].0 : "#")
+            i = j
+        }
+        return out
     }
     static func _unusedWordErrors(_ ref: [String], _ hyp: [String]) -> Int {
         if ref.isEmpty { return hyp.count }
@@ -81,9 +159,15 @@ enum Cleanup {
     /// Deletions (fillers, self-corrections) are fine; new words mean the model rewrote or answered.
     /// Strict: the cleanup may delete fillers and corrected phrases and fix punctuation, but not reword,
     /// censor, or answer. Thresholds chosen on the held-out Wispr Flow eval (eval/cleanup_eval.py).
+    /// Tolerated: spoken numbers written as digits (only when the raw text has number words), and contractions.
     static let profanity = try! NSRegularExpression(pattern: #"(?i)fuck|shit|damn|bitch|\bass\b"#)
     static func guardOutput(raw: String, hyp: String) -> String {
-        let r = normWords(raw), h = normWords(hyp)
+        let rt = guardTokens(raw), ht = guardTokens(hyp)
+        let rawDigits = Set(rt.filter { $0.1 == .digit }.map(\.0))
+        let r = canonical(rt, rawDigits: rawDigits)
+        // New digits are only excused when the speaker said numbers; otherwise they count as novel words.
+        let h = rt.contains { $0.1 == .number } ? canonical(ht, rawDigits: rawDigits)
+            : canonical(ht.map { $0.1 == .digit ? ($0.0, .word) : $0 }, rawDigits: rawDigits)
         let novel = Double(h.count - lcs(r, h)) / Double(max(h.count, 1))
         let hw = hyp.split(whereSeparator: \.isWhitespace).count, rw = raw.split(whereSeparator: \.isWhitespace).count
         func count(_ re: NSRegularExpression, _ s: String) -> Int { re.numberOfMatches(in: s, range: NSRange(s.startIndex..., in: s)) }
@@ -158,6 +242,11 @@ enum Cleanup {
     static func prewarm(bundleId: String, name: String) async {
         if Settings.provider == .local {
             guard await LocalLLM.shared.ensureRunning() else { return }
+            if s1Active {
+                _ = await LocalLLM.shared.complete(messages: s1Messages("ok", bundleId: bundleId, name: name), maxTokens: 1,
+                                                   timeout: 3, extra: s1Extra)
+                return
+            }
             let sys = systemPrompt(bundleId: bundleId, name: name, vocab: UserDictionary.vocabulary(UserDictionary.load()))
             _ = await LocalLLM.shared.complete(messages: messages(system: sys, user: wrap("ok")), maxTokens: 1, timeout: 3)
             return
@@ -184,11 +273,13 @@ enum Cleanup {
     }
 
     /// Returns cleaned text and how it was produced. Falls back to deterministic cleanup when the transcript
-    /// doesn't need the LLM, or when the LLM fails or misses `timeout`.
+    /// doesn't need the LLM, or when the LLM fails or misses `timeout`. S1-mini (local) runs on every dictation:
+    /// it meets the release budget on all eval clips and restores punctuation/casing the gate can't detect.
     static func clean(raw: String, vocab: [String], before: String, bundleId: String, name: String,
                       timeout: TimeInterval) async -> (String, Mode) {
         if Settings.provider == .none { return (raw, .det) }
-        if !needsLLM(raw) { return (basicClean(raw), .det) }
+        let s1 = s1Active
+        if !s1, !needsLLM(raw) { return (basicClean(raw), .det) }
         let system = systemPrompt(bundleId: bundleId, name: name, vocab: vocab)
         let user = wrap(raw)
         var out: String?
@@ -201,7 +292,10 @@ enum Cleanup {
                 Task { await LocalLLM.shared.ensureRunning() }
                 return (basicClean(raw), .timeout)
             }
-            out = await LocalLLM.shared.complete(messages: messages(system: system, user: user), maxTokens: 1024, timeout: timeout)
+            out = s1
+                ? await LocalLLM.shared.complete(messages: s1Messages(raw, bundleId: bundleId, name: name), maxTokens: 1024,
+                                                 timeout: timeout, extra: s1Extra)
+                : await LocalLLM.shared.complete(messages: messages(system: system, user: user), maxTokens: 1024, timeout: timeout)
         case .ollama:
             var req = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
             req.httpMethod = "POST"

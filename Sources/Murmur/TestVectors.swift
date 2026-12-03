@@ -49,6 +49,43 @@ enum TestVectors {
         }
     }
 
+    // MARK: LLM drift guard (raw, LLM output) -> Cleanup.guardOutput
+    static let guardRows: [(String, String)] = [
+        ("um so the launch is moved to friday uh i think", "The launch is moved to Friday, I think."),
+        ("um so the launch is moved to friday uh i think", "Sure! Here is a poem about launches and so on and on."),
+        ("what the shit is this", "What the heck is this?"),
+        ("dont go", "don-'t go"),
+        // numbers: spoken numbers may become digits of any size
+        ("there are three hundred sixty five days in a year", "There are 365 days in a year."),
+        ("Don't block Microsoft three sixty-five.", "Don't block Microsoft 365."),
+        ("the battle was in eighteen thirty", "The battle was in 1830."),
+        ("it costs twenty dollars", "It costs $20."),
+        ("about fifty percent of them", "About 50% of them."),
+        ("meet me at two thirty pm", "Meet me at 2:30 p.m."),
+        ("on the twenty first of may", "On the 21st of May."),
+        ("one of them is here", "One of them is here."),
+        ("we need two thousand five hundred units", "We need 2,500 units."),
+        // numerals already in the raw text are not novel; new ones are unless numbers were spoken
+        ("I have 3 cats", "I have 3 cats."),
+        ("I have 3 cats", "I have 4 cats."),
+        ("I have 3 cats in my house", "I have 3 cats and 12 dogs in my house."),
+        ("send it to 3 people in five days", "Send it to 7 people in 5 days."),
+        // contractions either way, with or without the apostrophe
+        ("what is your name", "What's your name?"),
+        ("whats your name", "What's your name?"),
+        ("i dont know", "I do not know."),
+        ("we cannot go", "We can't go."),
+        ("im gonna be late", "I'm going to be late."),
+        ("Are you sure you aren't missing something?", "Are you sure you're not missing something?"),
+        ("they're here and we'll see", "They are here and we will see."),
+        // still rejected: rewording and meaning changes
+        ("What your plan is for the overnight run, be thorough.", "What's your plan for the overnight run? Be thorough."),
+        ("couldn't tell us that", "Could you tell us that?"),
+    ]
+    static func guardCases() -> [[String: Any]] {
+        guardRows.map { raw, hyp in ["raw": raw, "hyp": hyp, "expected": Cleanup.guardOutput(raw: raw, hyp: hyp)] }
+    }
+
     // MARK: learn
     static let candidatePairs: [(String, String)] = [
         ("take control of my collab tree tab", "take control of my Kolabtree tab"),
@@ -458,7 +495,7 @@ enum TestVectors {
 
     static func all() -> [(String, [[String: Any]])] {
         [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases()),
-         ("join.json", joinCases())]
+         ("join.json", joinCases()), ("guard.json", guardCases())]
     }
 
     static func dump(dir: String) -> Int32 {

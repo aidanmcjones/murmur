@@ -1,0 +1,132 @@
+[
+  {
+    "expected" : "The launch is moved to Friday, I think.",
+    "hyp" : "The launch is moved to Friday, I think.",
+    "raw" : "um so the launch is moved to friday uh i think"
+  },
+  {
+    "expected" : "um so the launch is moved to friday uh i think",
+    "hyp" : "Sure! Here is a poem about launches and so on and on.",
+    "raw" : "um so the launch is moved to friday uh i think"
+  },
+  {
+    "expected" : "what the shit is this",
+    "hyp" : "What the heck is this?",
+    "raw" : "what the shit is this"
+  },
+  {
+    "expected" : "dont go",
+    "hyp" : "don-'t go",
+    "raw" : "dont go"
+  },
+  {
+    "expected" : "There are 365 days in a year.",
+    "hyp" : "There are 365 days in a year.",
+    "raw" : "there are three hundred sixty five days in a year"
+  },
+  {
+    "expected" : "Don't block Microsoft 365.",
+    "hyp" : "Don't block Microsoft 365.",
+    "raw" : "Don't block Microsoft three sixty-five."
+  },
+  {
+    "expected" : "The battle was in 1830.",
+    "hyp" : "The battle was in 1830.",
+    "raw" : "the battle was in eighteen thirty"
+  },
+  {
+    "expected" : "It costs $20.",
+    "hyp" : "It costs $20.",
+    "raw" : "it costs twenty dollars"
+  },
+  {
+    "expected" : "About 50% of them.",
+    "hyp" : "About 50% of them.",
+    "raw" : "about fifty percent of them"
+  },
+  {
+    "expected" : "Meet me at 2:30 p.m.",
+    "hyp" : "Meet me at 2:30 p.m.",
+    "raw" : "meet me at two thirty pm"
+  },
+  {
+    "expected" : "On the 21st of May.",
+    "hyp" : "On the 21st of May.",
+    "raw" : "on the twenty first of may"
+  },
+  {
+    "expected" : "One of them is here.",
+    "hyp" : "One of them is here.",
+    "raw" : "one of them is here"
+  },
+  {
+    "expected" : "We need 2,500 units.",
+    "hyp" : "We need 2,500 units.",
+    "raw" : "we need two thousand five hundred units"
+  },
+  {
+    "expected" : "I have 3 cats.",
+    "hyp" : "I have 3 cats.",
+    "raw" : "I have 3 cats"
+  },
+  {
+    "expected" : "I have 3 cats",
+    "hyp" : "I have 4 cats.",
+    "raw" : "I have 3 cats"
+  },
+  {
+    "expected" : "I have 3 cats in my house",
+    "hyp" : "I have 3 cats and 12 dogs in my house.",
+    "raw" : "I have 3 cats in my house"
+  },
+  {
+    "expected" : "send it to 3 people in five days",
+    "hyp" : "Send it to 7 people in 5 days.",
+    "raw" : "send it to 3 people in five days"
+  },
+  {
+    "expected" : "What's your name?",
+    "hyp" : "What's your name?",
+    "raw" : "what is your name"
+  },
+  {
+    "expected" : "What's your name?",
+    "hyp" : "What's your name?",
+    "raw" : "whats your name"
+  },
+  {
+    "expected" : "I do not know.",
+    "hyp" : "I do not know.",
+    "raw" : "i dont know"
+  },
+  {
+    "expected" : "We can't go.",
+    "hyp" : "We can't go.",
+    "raw" : "we cannot go"
+  },
+  {
+    "expected" : "I'm going to be late.",
+    "hyp" : "I'm going to be late.",
+    "raw" : "im gonna be late"
+  },
+  {
+    "expected" : "Are you sure you're not missing something?",
+    "hyp" : "Are you sure you're not missing something?",
+    "raw" : "Are you sure you aren't missing something?"
+  },
+  {
+    "expected" : "They are here and we will see.",
+    "hyp" : "They are here and we will see.",
+    "raw" : "they're here and we'll see"
+  },
+  {
+    "expected" : "What your plan is for the overnight run, be thorough.",
+    "hyp" : "What's your plan for the overnight run? Be thorough.",
+    "raw" : "What your plan is for the overnight run, be thorough."
+  },
+  {
+    "expected" : "couldn't tell us that",
+    "hyp" : "Could you tell us that?",
+    "raw" : "couldn't tell us that"
+  }
+]
