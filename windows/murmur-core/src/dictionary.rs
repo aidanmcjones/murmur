@@ -141,7 +141,7 @@ pub fn apply_dictionary(text: &str, entries: &[DictEntry]) -> String {
 /// Single exit for every mode: dictionary -> punctuation polish -> join with the text around the caret
 /// (`before`/`after` None = unreadable). `vocab` terms keep their case in the join.
 pub fn finalize(text: &str, before: Option<&str>, after: Option<&str>, dictionary: &[DictEntry], vocab: &[String]) -> String {
-    let t = crate::punct::polish(&apply_dictionary(text, dictionary));
+    let t = crate::punct::polish(&apply_dictionary(text, dictionary), vocab);
     crate::join::fit(&t, before, after, vocab)
 }
 

@@ -6,6 +6,7 @@ pub const ABBREVS: &[&str] = &[
     "st", "mr", "mrs", "ms", "dr", "prof",
 ];
 const TITLES: &[&str] = &["Dr", "Mr", "Mrs", "Ms", "Prof"];
+const PRONOUNS: &[&str] = &["i", "we", "you", "he", "she", "they", "it"];
 
 pub fn is_abbrev(w: &str) -> bool {
     ABBREVS.contains(&w)
@@ -27,19 +28,19 @@ fn lower(c: &[char]) -> String {
     c.iter().collect::<String>().to_lowercase()
 }
 
-pub fn polish(text: &str) -> String {
+pub fn polish(text: &str, vocab: &[String]) -> String {
     if text.is_empty() {
         return String::new();
     }
     let c: Vec<char> = text.chars().collect();
     let c = collapse(&c);
-    let c = pause_periods(&c);
+    let c = pause_periods(&c, vocab);
     let c = title_periods(&c);
     let c = final_period(c);
     fragment(c).into_iter().collect()
 }
 
-/// ",," -> ","; "[,;:] ?[.!?]" -> the terminal; ".." (not part of "...") -> ".".
+/// ",," -> ","; "[,;:] ?[.!?]" before whitespace/end -> the terminal; "<letter>.." before whitespace/end -> ".".
 fn collapse(c: &[char]) -> Vec<char> {
     let mut a: Vec<char> = vec![];
     for &ch in c {
@@ -55,7 +56,7 @@ fn collapse(c: &[char]) -> Vec<char> {
             if j < a.len() && a[j] == ' ' {
                 j += 1;
             }
-            if j < a.len() && ".!?".contains(a[j]) {
+            if j < a.len() && ".!?".contains(a[j]) && (j + 1 >= a.len() || a[j + 1].is_whitespace()) {
                 i = j;
                 continue;
             }
@@ -69,8 +70,9 @@ fn collapse(c: &[char]) -> Vec<char> {
         if b[i] == '.'
             && i + 1 < b.len()
             && b[i + 1] == '.'
-            && (i + 2 >= b.len() || b[i + 2] != '.')
-            && (i == 0 || b[i - 1] != '.')
+            && i > 0
+            && b[i - 1].is_alphabetic()
+            && (i + 2 >= b.len() || b[i + 2].is_whitespace())
         {
             out.push('.');
             i += 2;
@@ -82,8 +84,26 @@ fn collapse(c: &[char]) -> Vec<char> {
     out
 }
 
-/// "<word of 2+ letters>. <lowercase>" -> drop the period.
-fn pause_periods(c: &[char]) -> Vec<char> {
+/// Token at `s` looks like code (npm-run, foo_bar, main.swift, pip3; trailing punctuation ignored) or is a
+/// vocabulary term.
+fn code_token(c: &[char], s: usize, vocab: &[String]) -> bool {
+    let mut e = s;
+    while e < c.len() && !c[e].is_whitespace() {
+        e += 1;
+    }
+    let mut t = &c[s..e];
+    while t.last().is_some_and(|l| ".,;:!?".contains(*l)) {
+        t = &t[..t.len() - 1];
+    }
+    if t.iter().any(|ch| "-_.".contains(*ch) || ch.is_numeric()) {
+        return true;
+    }
+    let w: String = t.iter().collect();
+    vocab.iter().any(|v| *v == w || v.split(' ').next() == Some(w.as_str()))
+}
+
+/// "<word of 2+ letters>. <lowercase>" -> drop the period, unless the next token is code or a vocabulary term.
+fn pause_periods(c: &[char], vocab: &[String]) -> Vec<char> {
     let mut out: Vec<char> = vec![];
     let mut i = 0;
     while i < c.len() {
@@ -101,6 +121,7 @@ fn pause_periods(c: &[char]) -> Vec<char> {
             && c[e + 2].is_alphabetic()
             && c[e + 2].is_lowercase()
             && !is_abbrev(&lower(&c[i..e]))
+            && !code_token(c, e + 2, vocab)
         {
             i = e + 1;
         } else {
@@ -168,7 +189,8 @@ fn final_period(mut c: Vec<char>) -> Vec<char> {
     c
 }
 
-/// "Sounds good." -> "Sounds good": a one- or two-word fragment loses its single period.
+/// "Sounds good." -> "Sounds good": a one-word fragment, or a two-word one not led by a pronoun ("I agree."
+/// keeps it), loses its single period.
 fn fragment(mut c: Vec<char>) -> Vec<char> {
     let n = c.len();
     if n < 2 || c[n - 1] != '.' || c[n - 2] == '.' {
@@ -177,8 +199,12 @@ fn fragment(mut c: Vec<char>) -> Vec<char> {
     if c[..n - 1].iter().any(|ch| ".!?".contains(*ch)) {
         return c;
     }
-    let words = c.iter().collect::<String>().split_whitespace().count();
-    if !(1..=2).contains(&words) || abbrev_dot(&c, n - 1) {
+    let s: String = c.iter().collect();
+    let words: Vec<&str> = s.split_whitespace().collect();
+    if !(1..=2).contains(&words.len()) || abbrev_dot(&c, n - 1) {
+        return c;
+    }
+    if words.len() == 2 && PRONOUNS.contains(&words[0].to_lowercase().as_str()) {
         return c;
     }
     c.pop();
@@ -188,13 +214,16 @@ fn fragment(mut c: Vec<char>) -> Vec<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn polish_(t: &str) -> String {
+        polish(t, &[])
+    }
     #[test]
     fn basics() {
-        assert_eq!(polish("It reached neurodegeneration. based on it"), "It reached neurodegeneration based on it");
-        assert_eq!(polish("Ask Dr Nieu about it"), "Ask Dr. Nieu about it");
-        assert_eq!(polish("Use it, i.e. the hammer"), "Use it, i.e. the hammer");
-        assert_eq!(polish("Sounds good."), "Sounds good");
-        assert_eq!(polish("This works. We should ship it"), "This works. We should ship it.");
-        assert_eq!(polish("We are done, ."), "We are done.");
+        assert_eq!(polish_("It reached neurodegeneration. based on it"), "It reached neurodegeneration based on it");
+        assert_eq!(polish_("Ask Dr Nieu about it"), "Ask Dr. Nieu about it");
+        assert_eq!(polish_("Use it, i.e. the hammer"), "Use it, i.e. the hammer");
+        assert_eq!(polish_("Sounds good."), "Sounds good");
+        assert_eq!(polish_("This works. We should ship it"), "This works. We should ship it.");
+        assert_eq!(polish_("We are done, ."), "We are done.");
     }
 }

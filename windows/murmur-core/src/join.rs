@@ -12,6 +12,14 @@ fn propers() -> &'static HashSet<&'static str> {
     P.get_or_init(|| PROPERS_TXT.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()).collect())
 }
 
+/// First names (/usr/share/dict/propernames), some also common words: "Mark, can you" keeps "Mark" when addressed.
+static FIRSTNAMES_TXT: &str = include_str!("../../../Sources/Murmur/Resources/firstnames.txt");
+
+fn first_names() -> &'static HashSet<&'static str> {
+    static F: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    F.get_or_init(|| FIRSTNAMES_TXT.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty()).collect())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lead {
     Unknown,
@@ -107,6 +115,9 @@ fn lower_first(c: &mut Vec<char>, vocab: &[String]) {
     if base.is_empty() || propers().contains(base.as_str()) {
         return;
     }
+    if e < c.len() && c[e] == ',' && first_names().contains(base.as_str()) {
+        return;
+    }
     if vocab.iter().any(|v| v.split(' ').next() == Some(base.as_str()) || *v == word) {
         return;
     }
@@ -129,6 +140,19 @@ fn upper_first(c: &mut Vec<char>) {
     if c[..e].iter().any(|ch| ch.is_uppercase()) {
         return; // iPhone, eBay
     }
+    let mut t = 0;
+    while t < c.len() && !c[t].is_whitespace() {
+        t += 1;
+    }
+    for k in 0..t {
+        // me@example.com, a/b, foo_bar, 3d, example.com
+        if "@/_".contains(c[k]) || c[k].is_numeric() {
+            return;
+        }
+        if c[k] == '.' && k + 1 < t && (c[k + 1].is_alphabetic() || c[k + 1].is_numeric()) {
+            return;
+        }
+    }
     let up: Vec<char> = f.to_uppercase().collect();
     c.splice(0..1, up);
 }
@@ -146,6 +170,20 @@ fn ends_with_abbrev(c: &[char]) -> bool {
     tok.contains('.') || crate::punct::is_abbrev(&tok)
 }
 
+/// Text attaches to the left with no space: closing punctuation, or a dot run followed by whitespace/end
+/// ("..." yes, ".gitignore" no).
+fn glues_left(c: &[char]) -> bool {
+    let Some(&f) = c.first() else { return false };
+    if f != '.' {
+        return NO_SPACE_BEFORE.contains(&f);
+    }
+    let mut i = 0;
+    while i < c.len() && c[i] == '.' {
+        i += 1;
+    }
+    i == c.len() || c[i].is_whitespace()
+}
+
 pub fn fit(text: &str, before: Option<&str>, after: Option<&str>, vocab: &[String]) -> String {
     if text.is_empty() {
         return String::new();
@@ -157,7 +195,7 @@ pub fn fit(text: &str, before: Option<&str>, after: Option<&str>, vocab: &[Strin
         Lead::Unknown | Lead::Neutral => {}
     }
     if let Some(l) = before.and_then(|b| b.chars().last()) {
-        if !l.is_whitespace() && !NO_SPACE_AFTER.contains(&l) && !c.first().is_some_and(|f| NO_SPACE_BEFORE.contains(f)) {
+        if !l.is_whitespace() && !NO_SPACE_AFTER.contains(&l) && !glues_left(&c) {
             c.insert(0, ' ');
         }
     }

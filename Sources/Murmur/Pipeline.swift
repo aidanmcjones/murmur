@@ -88,8 +88,8 @@ enum Post {
     /// surrounding text. `vocab` defaults to the dictionary's plain terms (kept as spoken in `Join.fit`).
     static func finalize(_ text: String, before: String?, after: String?, dictionary: [DictEntry],
                          vocab: [String]? = nil) -> String {
-        let t = Punct.polish(applyDictionary(text, dictionary))
-        return Join.fit(t, before: before, after: after, vocab: vocab ?? UserDictionary.vocabulary(dictionary))
+        let v = vocab ?? UserDictionary.vocabulary(dictionary)
+        return Join.fit(Punct.polish(applyDictionary(text, dictionary), vocab: v), before: before, after: after, vocab: v)
     }
 }
 

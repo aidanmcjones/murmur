@@ -619,5 +619,482 @@
     "vocab" : [
 
     ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "me@example.com is my email",
+    "input" : "me@example.com is my email",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "example.com is down",
+    "input" : "example.com is down",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "foo_bar is the name",
+    "input" : "foo_bar is the name",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "src/main is the path",
+    "input" : "src/main is the path",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "3d printing works",
+    "input" : "3d printing works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "Wait... then go",
+    "input" : "wait... then go",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "",
+    "expected" : "Done we left",
+    "input" : "done. we left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Open ../src now",
+    "input" : "Open ../src now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Run cd .. now",
+    "input" : "Run cd .. now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Type cd ..",
+    "input" : "Type cd ..",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We stopped then left",
+    "input" : "We stopped.. then left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Set it to: .5 please",
+    "input" : "Set it to: .5 please",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We are done, ... maybe",
+    "input" : "We are done, ... maybe",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hi, ",
+    "expected" : "Mark, can you check",
+    "input" : "Mark, can you check",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hi, ",
+    "expected" : "Bill, please call",
+    "input" : "Bill, please call",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hi, ",
+    "expected" : "mark the date",
+    "input" : "Mark the date",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "then ",
+    "expected" : "bill the client",
+    "input" : "Bill the client",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "See",
+    "expected" : " .gitignore",
+    "input" : ".gitignore",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "wait",
+    "expected" : "... and then",
+    "input" : "... and then",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "done",
+    "expected" : ". Then go",
+    "input" : ". Then go",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Run the tests. npm test",
+    "input" : "Run the tests. npm test",
+    "vocab" : [
+      "npm"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Run the tests npm test",
+    "input" : "Run the tests. npm test",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Open the file. main.swift has it",
+    "input" : "Open the file. main.swift has it",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Check the var. foo_bar is set",
+    "input" : "Check the var. foo_bar is set",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Use the flag. --verbose works",
+    "input" : "Use the flag. --verbose works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Install it. pip3 works",
+    "input" : "Install it. pip3 works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "It is fine then we go",
+    "input" : "It is fine. then. we go",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "I agree.",
+    "input" : "I agree.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We agree.",
+    "input" : "We agree.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "It works.",
+    "input" : "It works.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Agreed",
+    "input" : "Agreed.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Sounds great",
+    "input" : "Sounds great.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "and then we left",
+    "input" : "And then we left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "but not today",
+    "input" : "But not today",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "the plan works",
+    "input" : "The plan works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "then we left",
+    "input" : "Then we left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "also bring milk",
+    "input" : "Also bring milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "maybe later",
+    "input" : "Maybe later",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "because it rained",
+    "input" : "Because it rained",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "which one works",
+    "input" : "Which one works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "so we left",
+    "input" : "So we left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "if it rains",
+    "input" : "If it rains",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "when it rains",
+    "input" : "When it rains",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "we left early",
+    "input" : "We left early",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "it rained",
+    "input" : "It rained",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "this works",
+    "input" : "This works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "that works",
+    "input" : "That works",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "my car broke",
+    "input" : "My car broke",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "our team won",
+    "input" : "Our team won",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "some people left",
+    "input" : "Some people left",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "all good here",
+    "input" : "All good here",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "just a minute",
+    "input" : "Just a minute",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I said ",
+    "expected" : "so, we left",
+    "input" : "So, we left",
+    "vocab" : [
+
+    ]
   }
 ]

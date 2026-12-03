@@ -6,11 +6,12 @@ enum Punct {
     static let abbrevs: Set<String> = ["etc", "vs", "approx", "al", "cf", "ca", "fig", "no", "vol", "pp", "dept", "est",
                                        "inc", "ltd", "co", "jr", "sr", "st", "mr", "mrs", "ms", "dr", "prof"]
     static let titles: Set<String> = ["Dr", "Mr", "Mrs", "Ms", "Prof"]
+    static let pronouns: Set<String> = ["i", "we", "you", "he", "she", "they", "it"]
 
-    static func polish(_ text: String) -> String {
+    static func polish(_ text: String, vocab: [String]) -> String {
         if text.isEmpty { return text }
         var c = collapse(Array(text))
-        c = pausePeriods(c)
+        c = pausePeriods(c, vocab: vocab)
         c = titlePeriods(c)
         c = finalPeriod(c)
         c = fragment(c)
@@ -26,7 +27,7 @@ enum Punct {
         return e
     }
 
-    /// ",," -> ","; "[,;:] ?[.!?]" -> the terminal; ".." (not part of "...") -> ".".
+    /// ",," -> ","; "[,;:] ?[.!?]" before whitespace/end -> the terminal; "<letter>.." before whitespace/end -> ".".
     static func collapse(_ c: [Character]) -> [Character] {
         var a: [Character] = []
         for ch in c where !(ch == "," && a.last == ",") { a.append(ch) }
@@ -36,14 +37,14 @@ enum Punct {
             if ",;:".contains(a[i]) {
                 var j = i + 1
                 if j < a.count, a[j] == " " { j += 1 }
-                if j < a.count, ".!?".contains(a[j]) { i = j; continue }
+                if j < a.count, ".!?".contains(a[j]), j + 1 >= a.count || a[j + 1].isWhitespace { i = j; continue }
             }
             b.append(a[i]); i += 1
         }
         var out: [Character] = []
         i = 0
         while i < b.count {
-            if b[i] == ".", i + 1 < b.count, b[i + 1] == ".", i + 2 >= b.count || b[i + 2] != ".", i == 0 || b[i - 1] != "." {
+            if b[i] == ".", i + 1 < b.count, b[i + 1] == ".", i > 0, b[i - 1].isLetter, i + 2 >= b.count || b[i + 2].isWhitespace {
                 out.append("."); i += 2; continue
             }
             out.append(b[i]); i += 1
@@ -51,8 +52,21 @@ enum Punct {
         return out
     }
 
-    /// "<word of 2+ letters>. <lowercase>" -> drop the period (a pause the ASR read as a sentence end).
-    static func pausePeriods(_ c: [Character]) -> [Character] {
+    /// Token at `s` looks like code (npm-run, foo_bar, main.swift, pip3; trailing punctuation ignored) or is a
+    /// vocabulary term.
+    private static func codeToken(_ c: [Character], from s: Int, vocab: [String]) -> Bool {
+        var e = s
+        while e < c.count, !c[e].isWhitespace { e += 1 }
+        var t = Array(c[s..<e])
+        while let l = t.last, ".,;:!?".contains(l) { t.removeLast() }
+        if t.contains(where: { "-_.".contains($0) || $0.isNumber }) { return true }
+        let w = String(t)
+        return vocab.contains(where: { $0 == w || $0.split(separator: " ").first.map(String.init) == w })
+    }
+
+    /// "<word of 2+ letters>. <lowercase>" -> drop the period (a pause the ASR read as a sentence end), unless the
+    /// next token is code or a vocabulary term ("Run the tests. npm test").
+    static func pausePeriods(_ c: [Character], vocab: [String]) -> [Character] {
         var out: [Character] = []
         var i = 0
         while i < c.count {
@@ -60,7 +74,7 @@ enum Punct {
             let e = letterRun(c, from: i)
             out.append(contentsOf: c[i..<e])
             if e - i >= 2, e + 2 < c.count, c[e] == ".", c[e + 1] == " ", c[e + 2].isLetter, c[e + 2].isLowercase,
-               !abbrevs.contains(String(c[i..<e]).lowercased()) {
+               !abbrevs.contains(String(c[i..<e]).lowercased()), !codeToken(c, from: e + 2, vocab: vocab) {
                 i = e + 1  // skip the period
             } else { i = e }
         }
@@ -104,13 +118,15 @@ enum Punct {
         return words >= 3 ? c + ["."] : c
     }
 
-    /// "Sounds good." -> "Sounds good": a one- or two-word fragment loses its single period.
+    /// "Sounds good." -> "Sounds good": a one-word fragment, or a two-word one not led by a pronoun ("I agree."
+    /// keeps it), loses its single period.
     static func fragment(_ c: [Character]) -> [Character] {
         let n = c.count
         guard n >= 2, c[n - 1] == ".", c[n - 2] != "." else { return c }
         if c[0..<(n - 1)].contains(where: { ".!?".contains($0) }) { return c }
         let words = String(c).split(whereSeparator: { $0.isWhitespace })
         guard (1...2).contains(words.count) else { return c }
+        if words.count == 2, pronouns.contains(words[0].lowercased()) { return c }
         if abbrevDot(c, n - 1) { return c }
         return Array(c[0..<(n - 1)])
     }
@@ -129,6 +145,8 @@ enum Join {
 
     /// Capitalized-only words (web2 + propernames): "Texas", "Friday", "John" stay capitalized mid-sentence.
     static let propers: Set<String> = Set(Res.text("propers", "txt").split(whereSeparator: { $0.isNewline }).map(String.init))
+    /// First names (/usr/share/dict/propernames), some also common words: "Mark, can you" keeps "Mark" when addressed.
+    static let firstNames: Set<String> = Set(Res.text("firstnames", "txt").split(whereSeparator: { $0.isNewline }).map(String.init))
 
     static func known(_ w: String) -> Bool { !VocabDiff.unknownToSpellChecker(w) }
 
@@ -172,6 +190,7 @@ enum Join {
         if pronounI.contains(word.replacingOccurrences(of: "\u{2019}", with: "'")) { return }
         let base = String(word.prefix(while: { $0 != "'" && $0 != "\u{2019}" }))
         if base.isEmpty || propers.contains(base) { return }
+        if e < c.count, c[e] == ",", firstNames.contains(base) { return }
         if vocab.contains(where: { $0.split(separator: " ").first.map(String.init) == base || $0 == word }) { return }
         guard known(word.lowercased()) else { return }
         c.replaceSubrange(0..<1, with: Array(String(c[0]).lowercased()))
@@ -182,6 +201,12 @@ enum Join {
         var e = 0
         while e < c.count, c[e].isLetter { e += 1 }
         if c[0..<e].contains(where: { $0.isUppercase }) { return }  // iPhone, eBay
+        var t = 0
+        while t < c.count, !c[t].isWhitespace { t += 1 }
+        for k in 0..<t {  // me@example.com, a/b, foo_bar, 3d, example.com
+            if "@/_".contains(c[k]) || c[k].isNumber { return }
+            if c[k] == ".", k + 1 < t, c[k + 1].isLetter || c[k + 1].isNumber { return }
+        }
         c.replaceSubrange(0..<1, with: Array(String(f).uppercased()))
     }
 
@@ -194,6 +219,16 @@ enum Join {
         return tok.contains(".") || Punct.abbrevs.contains(tok)
     }
 
+    /// Text attaches to the left with no space: closing punctuation, or a dot run followed by whitespace/end
+    /// ("..." yes, ".gitignore" no).
+    private static func gluesLeft(_ c: [Character]) -> Bool {
+        guard let f = c.first else { return false }
+        if f != "." { return noSpaceBefore.contains(f) }
+        var i = 0
+        while i < c.count, c[i] == "." { i += 1 }
+        return i == c.count || c[i].isWhitespace
+    }
+
     static func fit(_ text: String, before: String?, after: String?, vocab: [String]) -> String {
         if text.isEmpty { return text }
         var c = Array(text)
@@ -202,8 +237,7 @@ enum Join {
         case .mid: lowerFirst(&c, vocab: vocab)
         case .unknown, .neutral: break
         }
-        if let before, let l = before.last, !l.isWhitespace, !noSpaceAfter.contains(l), let f = c.first,
-           !noSpaceBefore.contains(f) {
+        if let before, let l = before.last, !l.isWhitespace, !noSpaceAfter.contains(l), !gluesLeft(c) {
             c.insert(" ", at: 0)
         }
         if let after, let f0 = after.first, !f0.isNewline {

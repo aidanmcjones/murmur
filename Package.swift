@@ -18,6 +18,7 @@ let package = Package(
                 .copy("Resources/styles.json"),
                 .copy("Resources/fewshot.json"),
                 .copy("Resources/propers.txt"),
+                .copy("Resources/firstnames.txt"),
             ]
         )
     ]

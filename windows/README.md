@@ -33,7 +33,10 @@ Privacy & security > Microphone) and, if SmartScreen appears, click "More info" 
 | `murmur-win` | Tray app: `WH_KEYBOARD_LL` hook, cpal/WASAPI capture (16 kHz mono), sherpa-onnx Parakeet (CPU), `llama-server.exe` (llama.cpp CPU) for gated LLM cleanup with a 0.9 s budget and deterministic fallback, clipboard + `SendInput` Ctrl+V with clipboard restore, no-activate overlay, UI Automation vocabulary learner. |
 
 The spell checker the macOS rules use (`NSSpellChecker`) is replaced by a bundled English word list
-(`murmur-core/data/words.txt.gz`) with a few heuristics; the shared vectors pass.
+(`murmur-core/data/words.txt.gz`) with a few heuristics; the shared vectors pass. Residual risk: the mid-sentence
+join lowercases a capitalized first word only when the speller knows it, so a word one list knows and the other
+does not is lowercased on one platform only. `join.json` pins about 20 common sentence starters (and, but, the,
+so, ...); rarer words can still differ.
 
 Debug switches: `murmur.exe --transcribe file.wav`, `--test-audio file.wav` (feed a WAV instead of the microphone),
 `--ptt right-ctrl|ctrl+win|right-alt|f9`, `--llm-selftest`, `--uia-read-focused`.

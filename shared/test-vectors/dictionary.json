@@ -95,7 +95,7 @@
         "replacement" : "me@example.com"
       }
     ],
-    "expected" : "Me@example.com, me@example.com",
+    "expected" : "me@example.com, me@example.com",
     "input" : "my email, my email"
   },
   {
