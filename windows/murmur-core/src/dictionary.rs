@@ -49,7 +49,7 @@ pub mod fuzzy {
         matches!(&e.replacement, Some(r) if !r.is_empty()) && e.learned == Some(true)
     }
 
-    fn word_ranges(text: &str) -> Vec<(usize, usize)> {
+    pub(crate) fn word_ranges(text: &str) -> Vec<(usize, usize)> {
         let mut out = vec![];
         let mut start: Option<usize> = None;
         for (i, c) in text.char_indices() {
@@ -138,10 +138,11 @@ pub fn apply_dictionary(text: &str, entries: &[DictEntry]) -> String {
     t
 }
 
-/// Single exit for every mode: dictionary -> punctuation polish -> join with the text around the caret
-/// (`before`/`after` None = unreadable). `vocab` terms keep their case in the join.
+/// Single exit for every mode: dictionary -> vocabulary snap (terms + names around the caret) -> punctuation polish
+/// -> join with the text around the caret (`before`/`after` None = unreadable). `vocab` terms keep their case in the join.
 pub fn finalize(text: &str, before: Option<&str>, after: Option<&str>, dictionary: &[DictEntry], vocab: &[String]) -> String {
-    let t = crate::punct::polish(&apply_dictionary(text, dictionary), vocab);
+    let snapped = crate::snap::apply(&apply_dictionary(text, dictionary), vocab, &crate::snap::harvest(before, after));
+    let t = crate::punct::polish(&snapped, vocab);
     crate::join::fit(&t, before, after, vocab)
 }
 

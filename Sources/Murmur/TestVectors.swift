@@ -554,6 +554,33 @@ enum TestVectors {
         }
     }
 
+    // MARK: snap (Snap.apply with terms + Snap.harvest(before, after) context names)
+    static let snapRows: [([String], String?, String?, String)] = [
+        (["Kolabtree"], nil, nil, "take control of my Colabtree tab"),
+        (["Kolabtree"], nil, nil, "take control of my colab tree tab"),
+        (["Kolabtree"], nil, nil, "kolabtree is a site"),
+        (["Kolabtree"], nil, nil, "the Kolabtre3 tab"),
+        (["Niu"], nil, nil, "I knew it was new and nice"),
+        (["Niu"], nil, nil, "ask Nieu about it"),
+        (["Kubernetes"], nil, nil, "deploy with kubernetis now"),
+        (["Kubernetes", "Kolabtree"], nil, nil, "Kolabtree and Kubernetes"),
+        (["Supabase"], nil, nil, "log in to supabace today"),
+        (["Claude Code"], nil, nil, "open claudcode now"),
+        (["Claude Code"], nil, nil, "open claudecode now"),
+        ([], "Notes from Dr. Waldron on Monday.", nil, "ask waldren about it"),
+        ([], "Notes from Dr. Waldron on Monday.", nil, "the walled garden"),
+        ([], nil, "Regards, Okonkwo", "thanks okonkwa"),
+        ([], "see the kubectl docs", nil, "run kubectel get pods"),
+        (["Kolabtree"], "Dr. Waldron", nil, "my colabtree and waldren notes"),
+    ]
+
+    static func snapCases() -> [[String: Any]] {
+        snapRows.map { terms, before, after, input in
+            ["terms": terms, "before": before.map { $0 as Any } ?? NSNull(), "after": after.map { $0 as Any } ?? NSNull(),
+             "input": input, "expected": Snap.apply(input, terms: terms, context: Snap.harvest(before: before, after: after))]
+        }
+    }
+
     // MARK: IO
     static func encode(_ obj: Any) -> Data {
         (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
@@ -561,7 +588,7 @@ enum TestVectors {
 
     static func all() -> [(String, [[String: Any]])] {
         [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases()),
-         ("join.json", joinCases()), ("guard.json", guardCases())]
+         ("join.json", joinCases()), ("guard.json", guardCases()), ("snap.json", snapCases())]
     }
 
     static func dump(dir: String) -> Int32 {
@@ -618,6 +645,12 @@ enum TestVectors {
                     }
                     got = Post.finalize(input, before: c["before"] as? String, after: c["after"] as? String,
                                         dictionary: [], vocab: vocab)
+                case "snap.json":
+                    guard let input = c["input"] as? String, let terms = c["terms"] as? [String],
+                          c["before"] is String || c["before"] is NSNull, c["after"] is String || c["after"] is NSNull else {
+                        fail("\(name)[\(i)]: missing input, terms, before or after"); continue
+                    }
+                    got = Snap.apply(input, terms: terms, context: Snap.harvest(before: c["before"] as? String, after: c["after"] as? String))
                 default:
                     guard i < fresh.count else { fail("\(name)[\(i)]: extra case"); continue }
                     got = fresh[i]["expected"] ?? NSNull()

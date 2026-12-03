@@ -5,6 +5,7 @@ Verify with `Murmur --check-test-vectors shared/test-vectors`. Do not hand-edit.
 - learn.json: `kind: candidate` (pasted, edited -> expected heard/wanted or null) and `kind: replay` (key events applied to pasted -> result, frozen, expected candidate).
 - dictionary.json: `entries` (+ `before` text) applied to `input` -> `expected` via the full paste-time finalize (exact and fuzzy learned replacements, then punctuation polish and join; `after` is null).
 - join.json: `input`, `before`, `after` (string, or null = unreadable), `vocab` (terms kept as spoken) -> `expected` from `Post.finalize` with an empty dictionary: `Punct.polish` (pause periods, title periods, final period, short-fragment period, doubled punctuation) then `Join.fit` (first-word case from `before`, leading space, trailing punctuation/space from `after`).
+- snap.json: `terms` (dictionary plain terms), `before`/`after` (string or null; names harvested from them as context terms) applied to `input` -> `expected` from `Snap.apply(input, terms, Snap.harvest(before, after))`: 1-3 unknown words close to a term (spelling similarity >= 0.85, context names >= 0.9, or >= 0.75 with an identical phonetic key; same first phonetic sound; term normalized >= 5 chars; no casing-only changes).
 - guard.json: `raw` transcript, `hyp` LLM output -> `expected` from `Cleanup.guardOutput` (`hyp` if accepted, else `raw`): number-tolerant (spoken numbers as digits, only when numbers were spoken) and contraction-tolerant drift guard.
 
 ### learn.json replay events

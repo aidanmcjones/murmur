@@ -135,6 +135,21 @@ fn join_vectors() {
 }
 
 #[test]
+fn snap_vectors() {
+    let cases = load("snap.json");
+    let mut fails = vec![];
+    for c in &cases {
+        let (before, after) = (c["before"].as_str(), c["after"].as_str());
+        let terms: Vec<String> = serde_json::from_value(c["terms"].clone()).unwrap();
+        let got = murmur_core::snap::apply(&s(c, "input"), &terms, &murmur_core::snap::harvest(before, after));
+        if got != s(c, "expected") {
+            fails.push(format!("{:?} (terms {terms:?}, before {before:?}, after {after:?}): got {got:?}, want {:?}", s(c, "input"), s(c, "expected")));
+        }
+    }
+    finish("snap", cases.len(), fails);
+}
+
+#[test]
 fn learn_vectors() {
     let cases = load("learn.json");
     let mut fails = vec![];

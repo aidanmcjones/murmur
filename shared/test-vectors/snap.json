@@ -1,0 +1,147 @@
+[
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "take control of my Kolabtree tab",
+    "input" : "take control of my Colabtree tab",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "take control of my colab tree tab",
+    "input" : "take control of my colab tree tab",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "kolabtree is a site",
+    "input" : "kolabtree is a site",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "the Kolabtre3 tab",
+    "input" : "the Kolabtre3 tab",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "I knew it was new and nice",
+    "input" : "I knew it was new and nice",
+    "terms" : [
+      "Niu"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "ask Nieu about it",
+    "input" : "ask Nieu about it",
+    "terms" : [
+      "Niu"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "deploy with Kubernetes now",
+    "input" : "deploy with kubernetis now",
+    "terms" : [
+      "Kubernetes"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Kolabtree and Kubernetes",
+    "input" : "Kolabtree and Kubernetes",
+    "terms" : [
+      "Kubernetes",
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "log in to Supabase today",
+    "input" : "log in to supabace today",
+    "terms" : [
+      "Supabase"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "open Claude Code now",
+    "input" : "open claudcode now",
+    "terms" : [
+      "Claude Code"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "open claudecode now",
+    "input" : "open claudecode now",
+    "terms" : [
+      "Claude Code"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Notes from Dr. Waldron on Monday.",
+    "expected" : "ask Waldron about it",
+    "input" : "ask waldren about it",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Notes from Dr. Waldron on Monday.",
+    "expected" : "the walled garden",
+    "input" : "the walled garden",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : "Regards, Okonkwo",
+    "before" : null,
+    "expected" : "thanks Okonkwo",
+    "input" : "thanks okonkwa",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "see the kubectl docs",
+    "expected" : "run kubectl get pods",
+    "input" : "run kubectel get pods",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Dr. Waldron",
+    "expected" : "my Kolabtree and Waldron notes",
+    "input" : "my colabtree and waldren notes",
+    "terms" : [
+      "Kolabtree"
+    ]
+  }
+]

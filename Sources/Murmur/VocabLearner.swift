@@ -349,7 +349,7 @@ enum VocabDiff {
         // Hand-written single-word replacement must not match fuzzily.
         let hand = Post.applyDictionary("say Colab tree", [DictEntry(phrase: "collab tree", replacement: "Kolabtree")])
         if hand == "say Colab tree" { print("PASS fuzzy-hand-written-exact-only") } else { fails += 1; print("FAIL fuzzy-hand-written: \(hand)") }
-        fails += ReplayModel.selfTest() + AXRead.selfTest() + ruleSelfTest()
+        fails += ReplayModel.selfTest() + AXRead.selfTest() + ruleSelfTest() + Snap.selfTest()
         print(fails == 0 ? "ALL PASS" : "\(fails) FAILED")
         return fails == 0 ? 0 : 1
     }

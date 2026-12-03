@@ -7,6 +7,7 @@ pub mod dictionary;
 pub mod join;
 pub mod punct;
 pub mod replay;
+pub mod snap;
 pub mod spell;
 pub mod vocab;
 
