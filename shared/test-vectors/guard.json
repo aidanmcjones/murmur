@@ -60,6 +60,31 @@
     "raw" : "one of them is here"
   },
   {
+    "expected" : "Meet at 1.",
+    "hyp" : "Meet at 1.",
+    "raw" : "meet at one"
+  },
+  {
+    "expected" : "See you at 1 p.m.",
+    "hyp" : "See you at 1 p.m.",
+    "raw" : "see you at one pm"
+  },
+  {
+    "expected" : "The 1st of May.",
+    "hyp" : "The 1st of May.",
+    "raw" : "the first of may"
+  },
+  {
+    "expected" : "On the 2nd floor.",
+    "hyp" : "On the 2nd floor.",
+    "raw" : "on the second floor"
+  },
+  {
+    "expected" : "meet at noon",
+    "hyp" : "Meet at 1.",
+    "raw" : "meet at noon"
+  },
+  {
     "expected" : "We need 2,500 units.",
     "hyp" : "We need 2,500 units.",
     "raw" : "we need two thousand five hundred units"

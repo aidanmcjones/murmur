@@ -64,6 +64,11 @@ enum TestVectors {
         ("meet me at two thirty pm", "Meet me at 2:30 p.m."),
         ("on the twenty first of may", "On the 21st of May."),
         ("one of them is here", "One of them is here."),
+        ("meet at one", "Meet at 1."),
+        ("see you at one pm", "See you at 1 p.m."),
+        ("the first of may", "The 1st of May."),
+        ("on the second floor", "On the 2nd floor."),
+        ("meet at noon", "Meet at 1."),
         ("we need two thousand five hundred units", "We need 2,500 units."),
         // numerals already in the raw text are not novel; new ones are unless numbers were spoken
         ("I have 3 cats", "I have 3 cats."),

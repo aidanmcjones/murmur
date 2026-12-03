@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
     --no-open) OPEN=0; shift ;;
     --accurate) ACCURATE=1; shift ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n 2,6p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,7p "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done

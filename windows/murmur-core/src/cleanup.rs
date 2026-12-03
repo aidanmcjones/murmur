@@ -154,7 +154,13 @@ pub fn guard_tokens(s: &str) -> Vec<(String, TokKind)> {
     let mut out = vec![];
     for piece in cleaned.split(' ').filter(|w| !w.is_empty()) {
         let trimmed = piece.trim_matches('\'');
-        for w in expand_contraction(if trimmed.is_empty() { piece } else { trimmed }) {
+        for e in expand_contraction(if trimmed.is_empty() { piece } else { trimmed }) {
+            // So a lone written ordinal matches the lone spoken word ("the 1st of May").
+            let w = match e.as_str() {
+                "1st" => "first".to_string(),
+                "2nd" => "second".to_string(),
+                _ => e,
+            };
             if w.chars().any(|c| c.is_numeric()) {
                 out.push((w, TokKind::Digit));
             } else if NUMBER_WORDS.split(' ').any(|x| x == w) {
@@ -184,7 +190,7 @@ pub fn canonical(toks: &[(String, TokKind)], raw_digits: &HashSet<String>) -> Ve
         while j < toks.len() && numeric(&toks[j]) {
             j += 1;
         }
-        let weak = j - i == 1 && toks[i].1 == TokKind::Number && WEAK_NUMBER_WORDS.contains(&toks[i].0.as_str());
+        let weak = j - i == 1 && WEAK_NUMBER_WORDS.contains(&toks[i].0.as_str());
         out.push(if weak { toks[i].0.clone() } else { "#".to_string() });
         i = j;
     }
@@ -440,6 +446,9 @@ mod tests {
         assert!(pass("meet me at two thirty pm", "Meet me at 2:30 p.m."));
         assert!(pass("on the twenty first of may", "On the 21st of May."));
         assert!(pass("one of them is here", "One of them is here."));
+        assert!(pass("meet at one", "Meet at 1."));
+        assert!(pass("the first of may", "The 1st of May."));
+        assert!(!pass("meet at noon", "Meet at 1."));
         assert!(pass("I have 3 cats", "I have 3 cats."));
         assert!(!pass("I have 3 cats", "I have 4 cats."));
         assert!(!pass("send it to 3 people in five days", "Send it to 7 people in 5 days."));

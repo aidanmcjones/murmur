@@ -72,6 +72,8 @@ enum Cleanup {
     /// Alone, these are ordinary words ("one of them", "a second", "point taken") and stay literal.
     private static let weakNumberWords: Set<String> = ["oh", "point", "percent", "dollar", "dollars", "cent", "cents",
                                                        "second", "1", "first"]
+    /// So a lone written ordinal matches the lone spoken word ("the 1st of May").
+    private static let writtenOrdinals = ["1st": "first", "2nd": "second"]
     private static let sIs: Set<String> = Set(("it that what who where when how why there here he she this everything " +
         "nothing someone somebody everyone everybody something").split(separator: " ").map(String.init))
     /// Contractions (with and without the apostrophe ASR often drops) and their expansions; both sides are expanded.
@@ -107,7 +109,8 @@ enum Cleanup {
         var out: [(String, TokKind)] = []
         for piece in String(cleaned).split(separator: " ") {
             let trimmed = piece.trimmingCharacters(in: CharacterSet(charactersIn: "'"))
-            for w in expandContraction(trimmed.isEmpty ? String(piece) : trimmed) {
+            for e in expandContraction(trimmed.isEmpty ? String(piece) : trimmed) {
+                let w = writtenOrdinals[e] ?? e
                 if w.contains(where: \.isNumber) { out.append((w, .digit)) }
                 else if numberWords.contains(w) { out.append((numWords[w] ?? w, .number)) }
                 else { out.append((w, .word)) }
@@ -125,7 +128,7 @@ enum Cleanup {
             guard numeric(toks[i]) else { out.append(toks[i].0); i += 1; continue }
             var j = i
             while j < toks.count, numeric(toks[j]) { j += 1 }
-            out.append(j - i == 1 && toks[i].1 == .number && weakNumberWords.contains(toks[i].0) ? toks[i].0 : "#")
+            out.append(j - i == 1 && weakNumberWords.contains(toks[i].0) ? toks[i].0 : "#")
             i = j
         }
         return out
