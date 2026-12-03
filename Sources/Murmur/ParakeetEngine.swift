@@ -20,10 +20,12 @@ actor ParakeetEngine {
     private var boostTask: Task<Void, Never>?
     /// Test override for the `parakeetBoost` default.
     var boostOverride: Bool?
-    /// Off: on the 80 eval clips (8 occurrences of dictionary terms) Ultra already got 7/8 right and boosting got the same 7/8
-    /// at identical WER (3.81%), for +23-25 ms p50 latency in both the conservative and the recall setting.
-    /// Opt in with `defaults write com.aidanjones.murmur parakeetBoost -bool true`; measure with `--asr-boost-eval <dir>`.
-    static let boostDefault = false
+    /// On: the 80 general eval clips had only 8 dictionary-term occurrences (7/8 either way), but on 84 vocab-dense clips
+    /// (132 occurrences, eval/vocab_eval.py) boosting lifted final term accuracy 50.8% -> 59.1% and cut WER 15.3% -> 13.6%,
+    /// with no false term insertions, for +19 ms p50 ASR latency (eval/out/vocab_boost_2026-12.md).
+    /// The first session downloads the CTC 110M model (~98 MB) into FluidAudio's cache; until it is ready, no rescoring.
+    /// Opt out with `defaults write com.aidanjones.murmur parakeetBoost -bool false`; measure with `--asr-boost-eval <dir>`.
+    static let boostDefault = true
     static var boostEnabled: Bool { UserDefaults.standard.object(forKey: "parakeetBoost") as? Bool ?? boostDefault }
     /// Dictation favours precision: a wrong replacement costs more than a miss (FluidAudio #967).
     static var boostThresholds: VocabularyBoostingSession.Thresholds {
@@ -32,23 +34,35 @@ actor ParakeetEngine {
         return .init(cbw: Float(env["MURMUR_PK_BOOST_CBW"] ?? "") ?? 0, minSimilarity: Float(env["MURMUR_PK_BOOST_SIM"] ?? "") ?? 0.7)
     }
 
+    struct BoostTerm: Equatable { var text: String; var aliases: [String] }
+    /// The rescorer's cost grows with the term list; keep the first (highest-ranked) terms.
+    static let maxBoostTerms = 100
+
     /// Plain vocabulary terms plus the targets of learned replacements; emails and long phrases are not spoken terms.
-    static func boostTerms(_ entries: [DictEntry]) -> [String] {
-        var seen = Set<String>(), out: [String] = []
+    /// The heard side of any replacement whose target is a boost term ("collab tree" -> Kolabtree) is passed as an alias.
+    static func boostTerms(_ entries: [DictEntry]) -> [BoostTerm] {
+        func spoken(_ s: String) -> Bool { s.count >= 3 && s.count <= 40 && !s.contains("@") && s.split(separator: " ").count <= 3 }
+        var index: [String: Int] = [:], out: [BoostTerm] = []
         for e in entries {
             let t = ((e.replacement ?? "").isEmpty ? e.phrase : e.replacement ?? "").trimmingCharacters(in: .whitespaces)
-            guard t.count >= 3, t.count <= 40, !t.contains("@"), t.split(separator: " ").count <= 3,
-                  (e.replacement ?? "").isEmpty || e.learned == true,
-                  seen.insert(t.lowercased()).inserted else { continue }
-            out.append(t)
+            guard spoken(t), (e.replacement ?? "").isEmpty || e.learned == true, index[t.lowercased()] == nil else { continue }
+            index[t.lowercased()] = out.count
+            out.append(BoostTerm(text: t, aliases: []))
         }
-        return out
+        for e in entries {
+            guard let r = e.replacement?.trimmingCharacters(in: .whitespaces), let i = index[r.lowercased()] else { continue }
+            let a = e.phrase.trimmingCharacters(in: .whitespaces)
+            guard spoken(a), a.lowercased() != r.lowercased(),
+                  !out[i].aliases.contains(where: { $0.lowercased() == a.lowercased() }) else { continue }
+            out[i].aliases.append(a)
+        }
+        return Array(out.prefix(maxBoostTerms))
     }
 
     /// Rebuilds the boosting session in the background when the dictionary's term set changed.
     func refreshBoosting() {
         let terms = Self.boostTerms(UserDictionary.load())
-        let sig = terms.joined(separator: "\u{1}")
+        let sig = terms.map { ([$0.text] + $0.aliases).joined(separator: "\u{2}") }.joined(separator: "\u{1}")
         if sig == boostSig { return }
         boostSig = sig
         boostTask?.cancel()
@@ -57,12 +71,12 @@ actor ParakeetEngine {
 
     func waitForBoosting() async { await boostTask?.value }
 
-    private func buildBoosting(_ terms: [String], _ sig: String) async {
+    private func buildBoosting(_ terms: [BoostTerm], _ sig: String) async {
         guard !terms.isEmpty else { boosting = nil; return }
         do {
             let ctc: CtcModels
             if let c = ctcModels { ctc = c } else { ctc = try await CtcModels.downloadAndLoad(variant: .ctc110m); ctcModels = ctc }
-            let ctx = CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0) })
+            let ctx = CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0.text, aliases: $0.aliases.isEmpty ? nil : $0.aliases) })
             let session = try await VocabularyBoostingSession(vocabulary: ctx, ctcModels: ctc, thresholds: Self.boostThresholds)
             if sig == boostSig { boosting = session }
             Self.log("boosting ready terms=\(terms.count)")
@@ -181,19 +195,26 @@ actor ParakeetEngine {
             cur.append(w)
         }
         flush()
-        var out = segs.map { Segment(text: Self.joinSpelledAcronyms($0.text), start: $0.start, end: $0.end) }
+        // Splice before joining spelled acronyms: the rescorer's words are the raw TDT words.
         if let rs = rescored, rs.wasModified {
             for rep in rs.replacements where rep.shouldReplace {
                 guard let new = rep.replacementWord, !rep.originalWord.isEmpty else { continue }
-                for i in out.indices {
-                    if let r = out[i].text.range(of: rep.originalWord, options: .caseInsensitive) {
-                        out[i].text.replaceSubrange(r, with: new)
-                        break
-                    }
+                for i in segs.indices {
+                    if let t = Self.replaceFirstWord(segs[i].text, rep.originalWord, with: new) { segs[i].text = t; break }
                 }
             }
         }
-        return out
+        return segs.map { Segment(text: Self.joinSpelledAcronyms($0.text), start: $0.start, end: $0.end) }
+    }
+
+    /// Replaces the first whole-word, case-insensitive occurrence of `word` (same boundaries as `Post.applyDictionary`),
+    /// so "code" never lands inside "codec". Nil when there is none.
+    static func replaceFirstWord(_ text: String, _ word: String, with new: String) -> String? {
+        let pat = "(?<![\\p{L}\\p{N}_])" + NSRegularExpression.escapedPattern(for: word) + "(?![\\p{L}\\p{N}_])"
+        guard let re = try? NSRegularExpression(pattern: pat, options: [.caseInsensitive]),
+              let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let r = Range(m.range, in: text) else { return nil }
+        return text.replacingCharacters(in: r, with: new)
     }
 
     /// Headless: transcribes every clip of `<dir>/set.jsonl` with boosting off and on, one JSON line per clip.
@@ -206,19 +227,24 @@ actor ParakeetEngine {
         await eng.refreshBoosting()
         await eng.waitForBoosting()
         guard let text = try? String(contentsOfFile: dir + "/set.jsonl", encoding: .utf8) else { return 1 }
+        let dict = UserDictionary.load()
         var first = true
-        for line in text.split(separator: "\n") {
+        for (n, line) in text.split(separator: "\n").enumerated() {
             guard let d = line.data(using: .utf8), let row = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                   let id = row["id"] as? String,
                   let samples = try? Resample.loadFile(URL(fileURLWithPath: "\(dir)/\(id).wav")), !samples.isEmpty else { continue }
             if first { first = false; _ = await eng.transcribe(samples: samples) }  // warm-up
             var rec: [String: Any] = ["id": id]
-            for on in [false, true] {
+            // Alternate which setting runs first so cache warmth does not favour one side.
+            for on in n % 2 == 0 ? [false, true] : [true, false] {
                 await eng.setBoostOverride(on)
                 let t0 = Date()
                 let segs = await eng.transcribe(samples: samples) ?? []
-                rec[on ? "on" : "off"] = segs.map { $0.text }.joined(separator: " ")
+                let raw = segs.map { $0.text }.joined(separator: " ")
                 rec[on ? "onMs" : "offMs"] = Int(Date().timeIntervalSince(t0) * 1000)
+                rec[on ? "on" : "off"] = raw
+                // Deterministic final (no LLM): what the dictionary pass makes of each transcript.
+                rec[on ? "onFinal" : "offFinal"] = Post.finalize(Cleanup.basicClean(raw), before: nil, after: nil, dictionary: dict)
             }
             if let o = try? JSONSerialization.data(withJSONObject: rec), let str = String(data: o, encoding: .utf8) {
                 _ = (str + "\n").withCString { write(realOut, $0, strlen($0)) }
