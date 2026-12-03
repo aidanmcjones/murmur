@@ -17,7 +17,7 @@ spec.json is git-ignored because it holds the user's own dictionary terms:
 import json, os, re, statistics, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data", "vocab")
+DATA = os.environ.get("MURMUR_VOCAB_DATA") or os.path.join(HERE, "data", "vocab")
 DICT = os.path.expanduser("~/Library/Application Support/Murmur/dictionary.json")
 
 VOICES = ["Samantha", "Daniel", "Karen", "Moira", "Rishi", "Tessa", "Fred", "Reed (English (US))",
@@ -130,10 +130,43 @@ def score(path, show_misses):
                 print("  " + m)
 
 
+def general(path, set_path, dict_path):
+    """General-speech regression: `--asr-boost-eval` output on a WF clip set (ref = `wf`). WER/FER per output and
+    every dictionary term that appears in an output more often than in the reference (a false insertion),
+    attributed to boost (on vs off) or to the final pass (final vs raw: dictionary + Snap)."""
+    sys.path.insert(0, HERE)
+    from wer import wer as wer2, fer
+    refs = {r["id"]: r for r in map(json.loads, open(set_path))}
+    recs = [json.loads(l) for l in open(path) if l.strip().startswith("{")]
+    d = json.load(open(dict_path))
+    vocab = sorted({(e.get("replacement") or e["phrase"]).strip() for e in d} - {""})
+    vocab = [v for v in vocab if len(v) <= 40]
+    keys = ["off", "on", "offFinal", "onFinal"]
+    print(f"clips={len(recs)}")
+    print("| output | WER vs WF | FER vs WF | clips with a false term insertion |")
+    print("|---|---|---|---|")
+    ins = {k: [] for k in keys}
+    for k in keys:
+        we = wn = fe = fn = 0
+        for r in recs:
+            ref = refs[r["id"]]["wf"]
+            a, b = wer2(ref, r[k]); we += a; wn += b
+            a, b = fer(ref, r[k]); fe += a; fn += b
+            extra = [v for v in vocab if count(v, r[k]) > count(v, ref)]
+            if extra:
+                ins[k].append((r["id"], extra, r[k]))
+        print(f"| {k} | {we / wn:.2%} | {fe / fn:.2%} | {len(ins[k])} |")
+    for k in keys:
+        for cid, extra, text in ins[k]:
+            print(f"insert[{k}] {cid[:8]} {extra}: {text!r}")
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         build()
     elif sys.argv[1:2] == ["score"]:
         score(sys.argv[2], "--misses" in sys.argv)
+    elif sys.argv[1:2] == ["general"]:
+        general(*sys.argv[2:5])
     else:
         sys.exit(__doc__)
