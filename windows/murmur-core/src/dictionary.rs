@@ -138,15 +138,11 @@ pub fn apply_dictionary(text: &str, entries: &[DictEntry]) -> String {
     t
 }
 
-/// Adds a leading space when pasting right after non-whitespace text.
-pub fn finalize(text: &str, before: &str, dictionary: &[DictEntry]) -> String {
-    let mut t = apply_dictionary(text, dictionary);
-    if let Some(last) = before.chars().last() {
-        if !last.is_whitespace() && !t.is_empty() {
-            t = format!(" {t}");
-        }
-    }
-    t
+/// Single exit for every mode: dictionary -> punctuation polish -> join with the text around the caret
+/// (`before`/`after` None = unreadable). `vocab` terms keep their case in the join.
+pub fn finalize(text: &str, before: Option<&str>, after: Option<&str>, dictionary: &[DictEntry], vocab: &[String]) -> String {
+    let t = crate::punct::polish(&apply_dictionary(text, dictionary));
+    crate::join::fit(&t, before, after, vocab)
 }
 
 /// Terms handed to the cleanup LLM: plain vocabulary spellings (replacements are applied after cleanup).
@@ -225,9 +221,10 @@ mod tests {
 
     #[test]
     fn finalize_spacing() {
-        assert_eq!(finalize("Hello", "foo", &[]), " Hello");
-        assert_eq!(finalize("Hello", "foo ", &[]), "Hello");
-        assert_eq!(finalize("Hello", "", &[]), "Hello");
+        assert_eq!(finalize("Hello", Some("foo."), None, &[], &[]), " Hello");
+        assert_eq!(finalize("Hello", Some("foo. "), None, &[], &[]), "Hello");
+        assert_eq!(finalize("Hello", Some(""), None, &[], &[]), "Hello");
+        assert_eq!(finalize("Hello", None, None, &[], &[]), "Hello");
     }
 
     #[test]

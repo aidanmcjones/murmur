@@ -96,12 +96,28 @@ fn dictionary_vectors() {
     let mut fails = vec![];
     for c in &cases {
         let entries: Vec<DictEntry> = serde_json::from_value(c["entries"].clone()).unwrap();
-        let got = finalize(&s(c, "input"), &s(c, "before"), &entries);
+        let vocab = murmur_core::dictionary::vocabulary(&entries);
+        let got = finalize(&s(c, "input"), Some(&s(c, "before")), None, &entries, &vocab);
         if got != s(c, "expected") {
             fails.push(format!("{:?} + {entries:?} (before {:?}): got {got:?}, want {:?}", s(c, "input"), s(c, "before"), s(c, "expected")));
         }
     }
     finish("dictionary", cases.len(), fails);
+}
+
+#[test]
+fn join_vectors() {
+    let cases = load("join.json");
+    let mut fails = vec![];
+    for c in &cases {
+        let (before, after) = (c["before"].as_str(), c["after"].as_str());
+        let vocab: Vec<String> = serde_json::from_value(c["vocab"].clone()).unwrap();
+        let got = finalize(&s(c, "input"), before, after, &[], &vocab);
+        if got != s(c, "expected") {
+            fails.push(format!("{:?} (before {before:?}, after {after:?}, vocab {vocab:?}): got {got:?}, want {:?}", s(c, "input"), s(c, "expected")));
+        }
+    }
+    finish("join", cases.len(), fails);
 }
 
 #[test]

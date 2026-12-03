@@ -84,10 +84,12 @@ enum Post {
         return t
     }
 
-    static func finalize(_ text: String, before: String, dictionary: [DictEntry]) -> String {
-        var t = applyDictionary(text, dictionary)
-        if let last = before.last, !last.isWhitespace, !t.isEmpty { t = " " + t }
-        return t
+    /// Single exit for every mode (det, LLM, timeout): dictionary -> punctuation polish -> join with the
+    /// surrounding text. `vocab` defaults to the dictionary's plain terms (kept as spoken in `Join.fit`).
+    static func finalize(_ text: String, before: String?, after: String?, dictionary: [DictEntry],
+                         vocab: [String]? = nil) -> String {
+        let t = Punct.polish(applyDictionary(text, dictionary))
+        return Join.fit(t, before: before, after: after, vocab: vocab ?? UserDictionary.vocabulary(dictionary))
     }
 }
 
@@ -130,11 +132,11 @@ enum Pipeline {
         if raw.isEmpty { DebugLog.log("pipeline: empty after gate -> nil"); return nil }
         rawBox?.set((raw, Int(t1 - t0)))
         let timeout = scaleBudget ? Cleanup.releaseBudget(chars: raw.count) : llmTimeout
-        let (cleaned, mode) = await Cleanup.clean(raw: raw, vocab: vocab, before: ctx.before,
+        let (cleaned, mode) = await Cleanup.clean(raw: raw, vocab: vocab, before: ctx.before ?? "",
                                                   bundleId: ctx.bundleId, name: ctx.appName, timeout: timeout)
         let t2 = now()
         DebugLog.log("pipeline: cleanup \(mode.rawValue) \(Int(t2 - t1))ms budget=\(Int(timeout * 1000))ms rawLen=\(raw.count) cancelled=\(Task.isCancelled) len=\(cleaned.count)")
-        let final = Post.finalize(cleaned, before: ctx.before, dictionary: dict)
+        let final = Post.finalize(cleaned, before: ctx.before, after: ctx.after, dictionary: dict)
         return PipelineResult(raw: raw, cleaned: cleaned, final: final, asrMs: Int(t1 - t0), llmMs: Int(t2 - t1), mode: mode,
                               budgetMs: scaleBudget ? Int(timeout * 1000) : 0)
     }
@@ -155,7 +157,7 @@ enum Headless {
         guard let samples = try? Resample.loadFile(URL(fileURLWithPath: file)), !samples.isEmpty else {
             FileHandle.standardError.write(Data("murmur: cannot read \(file)\n".utf8)); return 1
         }
-        let ctx = AppContext(bundleId: bid, appName: ContextProbe.name(forBundleId: bid), before: val("--before") ?? "")
+        let ctx = AppContext(bundleId: bid, appName: ContextProbe.name(forBundleId: bid), before: val("--before"), after: val("--after"))
         // --release-budget: the app's post-release LLM budget (scaled with length) instead of a generous 30 s.
         let t0 = Pipeline.now()
         guard let r = await Pipeline.run(samples: samples, ctx: ctx, llmTimeout: 30, scaleBudget: args.contains("--release-budget"))

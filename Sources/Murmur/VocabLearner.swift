@@ -618,6 +618,14 @@ final class VocabLearner {
         }
     }
 
+    /// The last paste when the current watch is still on `bundleId` and no key or mouse event touched it since:
+    /// the caret then sits right after it, so it stands in for an unreadable `before`. Call before `stop`.
+    func untouchedPaste(bundleId: String) -> String? {
+        guard watching, !bundleId.isEmpty, bundleId == self.bundleId, !pasted.isEmpty,
+              let r = replay, r.untouched else { return nil }
+        return pasted
+    }
+
     /// Ends the current watch (new dictation, focus moved, timeout). Evaluates once if there are pending edits.
     func stop(evaluate: Bool = false) {
         generation += 1
@@ -643,6 +651,8 @@ final class VocabLearner {
 
     func observeKey(code: Int, flags: CGEventFlags, event: CGEvent) {
         guard watching, tiers.contains("replay") else { return }
+        // Murmur's own synthetic Cmd+V (Inserter) reaches the tap after the watch starts: not a user edit.
+        if event.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid()) { return }
         if IsSecureEventInputEnabled() { stop(); return }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
             replay?.apply(.unsupported); return

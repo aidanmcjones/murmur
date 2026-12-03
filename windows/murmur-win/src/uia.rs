@@ -38,7 +38,7 @@ pub enum LCmd {
     MouseUp,
     Stop,
     /// Text before the caret in the focused field.
-    Probe(Sender<String>),
+    Probe(Sender<Option<String>>),
 }
 
 /// Characters a key press produces in the active layout (empty for non-printing keys).
@@ -255,13 +255,13 @@ impl Uia {
 
 }
 
-/// Text before the caret (empty when unknown).
-fn before_caret(f: &Field) -> String {
-    let Some(c) = f.caret else { return String::new() };
+/// Text before the caret (None when unknown).
+fn before_caret(f: &Field) -> Option<String> {
+    let c = f.caret?;
     let u: Vec<u16> = f.text.encode_utf16().collect();
     let end = c.min(u.len());
     let start = end.saturating_sub(200);
-    String::from_utf16_lossy(&u[start..end])
+    Some(String::from_utf16_lossy(&u[start..end]))
 }
 
 /// Debug/CI helper: prints the focused element's text via UI Automation.
@@ -578,9 +578,8 @@ impl Learner {
                         .focus()
                         .map(|(_, f)| f)
                         .filter(|f| !f.password)
-                        .map(|f| before_caret(&f))
-                        .unwrap_or_default(),
-                    None => String::new(),
+                        .and_then(|f| before_caret(&f)),
+                    None => None,
                 };
                 let _ = reply.send(before);
             }

@@ -5,8 +5,8 @@ import AppKit
 let args = CommandLine.arguments
 let usage = """
     usage: Murmur [--learn-selftest | --learn-wfparity | --check-test-vectors DIR | --dump-test-vectors DIR
-                   | --clean-text TEXT [--bundle-id ID] | --learn-test PASTED EDITED | --asr-boost-eval DIR
-                   | --transcribe FILE [--bundle-id ID] [--before TEXT] [--release-budget]]
+                   | --clean-text TEXT [--bundle-id ID] [--before TEXT] [--after TEXT] | --learn-test PASTED EDITED
+                   | --asr-boost-eval DIR | --transcribe FILE [--bundle-id ID] [--before TEXT] [--after TEXT] [--release-budget]]
     (no arguments: the menu-bar app)
 
     """
@@ -46,7 +46,7 @@ func acquireInstanceLock() -> Bool {
 
 let known: Set<String> = ["--instance-guard-test", "--learn-selftest", "--learn-wfparity", "--check-test-vectors", "--dump-test-vectors", "--clean-text",
                           "--learn-test", "--asr-boost-eval", "--transcribe"]
-let modifiers: Set<String> = ["--bundle-id", "--before", "--release-budget"]
+let modifiers: Set<String> = ["--bundle-id", "--before", "--after", "--release-budget"]
 let dashed = args.dropFirst().filter { $0.hasPrefix("--") }
 let mode = dashed.first { known.contains($0) }
 
@@ -66,7 +66,10 @@ if let mode {
     case "--clean-text":
         let t = arg(mode)[0]
         watchdog(30)
-        print(TestVectors.cleanText(t, bundleId: args.contains("--bundle-id") ? arg("--bundle-id")[0] : ""))
+        let cleaned = TestVectors.cleanText(t, bundleId: args.contains("--bundle-id") ? arg("--bundle-id")[0] : "")
+        // --before/--after: also run the paste-time finalize (polish + join; empty dictionary) with that context.
+        let before = args.contains("--before") ? arg("--before")[0] : nil, after = args.contains("--after") ? arg("--after")[0] : nil
+        print(before == nil && after == nil ? cleaned : Post.finalize(cleaned, before: before, after: after, dictionary: []))
         exit(0)
     case "--learn-test":
         let a = arg(mode, 2)

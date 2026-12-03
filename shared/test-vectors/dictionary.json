@@ -7,7 +7,7 @@
         "replacement" : "by the way"
       }
     ],
-    "expected" : "by the way I will be late",
+    "expected" : "By the way I will be late",
     "input" : "btw I will be late"
   },
   {
@@ -29,7 +29,7 @@
         "replacement" : "by the way"
       }
     ],
-    "expected" : "by the way call me",
+    "expected" : "By the way call me",
     "input" : "BTW call me"
   },
   {
@@ -40,7 +40,7 @@
         "replacement" : "by the way"
       }
     ],
-    "expected" : "the btwn key",
+    "expected" : "The btwn key",
     "input" : "the btwn key"
   },
   {
@@ -73,7 +73,7 @@
         "replacement" : "by the way"
       }
     ],
-    "expected" : "by the way",
+    "expected" : "By the way",
     "input" : "btw"
   },
   {
@@ -84,7 +84,7 @@
         "replacement" : "me@example.com"
       }
     ],
-    "expected" : "send it to me@example.com please",
+    "expected" : "Send it to me@example.com please",
     "input" : "send it to my email please"
   },
   {
@@ -95,7 +95,7 @@
         "replacement" : "me@example.com"
       }
     ],
-    "expected" : "me@example.com, me@example.com",
+    "expected" : "Me@example.com, me@example.com",
     "input" : "my email, my email"
   },
   {
@@ -106,7 +106,7 @@
         "replacement" : "Best regards,\nAlex"
       }
     ],
-    "expected" : "thanks Best regards,\nAlex",
+    "expected" : "Thanks Best regards,\nAlex",
     "input" : "thanks sig"
   },
   {
@@ -117,7 +117,7 @@
         "replacement" : "$5 & more"
       }
     ],
-    "expected" : "the $5 & more is low",
+    "expected" : "The $5 & more is low",
     "input" : "the price is low"
   },
   {
@@ -128,7 +128,7 @@
         "replacement" : "dot"
       }
     ],
-    "expected" : "dot and axb",
+    "expected" : "Dot and axb",
     "input" : "a.b and axb"
   },
   {
@@ -161,7 +161,7 @@
         "replacement" : null
       }
     ],
-    "expected" : "kolabtree is a site",
+    "expected" : "Kolabtree is a site",
     "input" : "kolabtree is a site"
   },
   {
@@ -172,7 +172,7 @@
         "replacement" : "x"
       }
     ],
-    "expected" : "nothing happens",
+    "expected" : "Nothing happens",
     "input" : "nothing happens"
   },
   {
@@ -183,7 +183,7 @@
         "replacement" : ""
       }
     ],
-    "expected" : "x stays",
+    "expected" : "X stays",
     "input" : "x stays"
   },
   {
@@ -194,7 +194,7 @@
         "replacement" : null
       }
     ],
-    "expected" : "x stays",
+    "expected" : "X stays",
     "input" : "x stays"
   },
   {
@@ -224,7 +224,7 @@
         "replacement" : "three"
       }
     ],
-    "expected" : "three",
+    "expected" : "Three",
     "input" : "one"
   },
   {
@@ -235,7 +235,7 @@
         "replacement" : "dog"
       }
     ],
-    "expected" : "dog category dog's concat",
+    "expected" : "Dog category dog's concat",
     "input" : "cat category cat's concat"
   },
   {
@@ -246,7 +246,7 @@
         "replacement" : "uni"
       }
     ],
-    "expected" : "say uni now",
+    "expected" : "Say uni now",
     "input" : "say ünï now"
   },
   {
@@ -280,7 +280,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree tab",
+    "expected" : "Take control of my Kolabtree tab",
     "input" : "take control of my collab tree tab"
   },
   {
@@ -292,7 +292,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree tab",
+    "expected" : "Take control of my Kolabtree tab",
     "input" : "take control of my Collab Tree tab"
   },
   {
@@ -304,7 +304,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree tab",
+    "expected" : "Take control of my Kolabtree tab",
     "input" : "take control of my collab-tree tab"
   },
   {
@@ -316,7 +316,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree tab",
+    "expected" : "Take control of my Kolabtree tab",
     "input" : "take control of my colab tree tab"
   },
   {
@@ -328,7 +328,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree tab",
+    "expected" : "Take control of my Kolabtree tab",
     "input" : "take control of my collabtree tab"
   },
   {
@@ -340,7 +340,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "take control of my Kolabtree.",
+    "expected" : "Take control of my Kolabtree.",
     "input" : "take control of my collab tree."
   },
   {
@@ -376,7 +376,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "collab trees are fun",
+    "expected" : "Collab trees are fun",
     "input" : "collab trees are fun"
   },
   {
@@ -388,7 +388,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "the collaboration tree",
+    "expected" : "The collaboration tree",
     "input" : "the collaboration tree"
   },
   {
@@ -400,7 +400,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "my colab tree tab",
+    "expected" : "My colab tree tab",
     "input" : "my colab tree tab"
   },
   {
@@ -411,19 +411,7 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "my colab tree tab",
-    "input" : "my colab tree tab"
-  },
-  {
-    "before" : "",
-    "entries" : [
-      {
-        "learned" : true,
-        "phrase" : "kolab tree",
-        "replacement" : "Kolabtree"
-      }
-    ],
-    "expected" : "my colab tree tab",
+    "expected" : "My colab tree tab",
     "input" : "my colab tree tab"
   },
   {
@@ -435,7 +423,19 @@
         "replacement" : "Kolabtree"
       }
     ],
-    "expected" : "my Kolabtree tab",
+    "expected" : "My colab tree tab",
+    "input" : "my colab tree tab"
+  },
+  {
+    "before" : "",
+    "entries" : [
+      {
+        "learned" : true,
+        "phrase" : "kolab tree",
+        "replacement" : "Kolabtree"
+      }
+    ],
+    "expected" : "My Kolabtree tab",
     "input" : "my kolab tree tab"
   },
   {
@@ -447,7 +447,7 @@
         "replacement" : "Kubernetes"
       }
     ],
-    "expected" : "deploy with cooper nettys now",
+    "expected" : "Deploy with cooper nettys now",
     "input" : "deploy with cooper nettys now"
   },
   {
@@ -459,7 +459,7 @@
         "replacement" : "Kubernetes"
       }
     ],
-    "expected" : "deploy with Kubernetes now",
+    "expected" : "Deploy with Kubernetes now",
     "input" : "deploy with cooper-netties now"
   },
   {
@@ -471,7 +471,7 @@
         "replacement" : "Kubernetes"
       }
     ],
-    "expected" : "deploy with cooper nettes now",
+    "expected" : "Deploy with cooper nettes now",
     "input" : "deploy with cooper nettes now"
   },
   {
@@ -483,7 +483,7 @@
         "replacement" : "Kubernetes"
       }
     ],
-    "expected" : "deploy with cooper now",
+    "expected" : "Deploy with cooper now",
     "input" : "deploy with cooper now"
   },
   {
@@ -495,7 +495,7 @@
         "replacement" : "Postgres"
       }
     ],
-    "expected" : "open Postgres and Postgres",
+    "expected" : "Open Postgres and Postgres",
     "input" : "open post gress and postgress"
   },
   {
@@ -507,7 +507,7 @@
         "replacement" : "Postgres"
       }
     ],
-    "expected" : "open Postgres",
+    "expected" : "Open Postgres",
     "input" : "open post gres"
   },
   {
@@ -519,7 +519,7 @@
         "replacement" : "FastAPI"
       }
     ],
-    "expected" : "use FastAPI or FastAPI or FastAPI",
+    "expected" : "Use FastAPI or FastAPI or FastAPI",
     "input" : "use Fast API or fastapi or fast-api"
   },
   {
@@ -531,7 +531,7 @@
         "replacement" : "OpenAI"
       }
     ],
-    "expected" : "the OpenAI team",
+    "expected" : "The OpenAI team",
     "input" : "the open ai team"
   },
   {
@@ -543,7 +543,7 @@
         "replacement" : "OpenAI"
       }
     ],
-    "expected" : "open air",
+    "expected" : "Open air",
     "input" : "open air"
   },
   {
@@ -555,7 +555,7 @@
         "replacement" : "GitHub"
       }
     ],
-    "expected" : "on GitHub and GitHub",
+    "expected" : "On GitHub and GitHub",
     "input" : "on git hub and github"
   },
   {
@@ -603,7 +603,7 @@
         "replacement" : "Zooxanthellae"
       }
     ],
-    "expected" : "the zoanthellae live",
+    "expected" : "The zoanthellae live",
     "input" : "the zoanthellae live"
   },
   {
@@ -615,7 +615,7 @@
         "replacement" : "zooxanthellae"
       }
     ],
-    "expected" : "the zooxanthellae live",
+    "expected" : "The zooxanthellae live",
     "input" : "the zoanthelae live"
   },
   {
@@ -627,7 +627,7 @@
         "replacement" : "Supabase"
       }
     ],
-    "expected" : "log in to Supabase",
+    "expected" : "Log in to Supabase",
     "input" : "log in to superbase"
   },
   {
@@ -655,7 +655,7 @@
         "replacement" : "by the way"
       }
     ],
-    "expected" : "by the way my Kolabtree tab",
+    "expected" : "By the way my Kolabtree tab",
     "input" : "btw my collab tree tab"
   },
   {
@@ -667,7 +667,7 @@
         "replacement" : "KT"
       }
     ],
-    "expected" : "ask KT",
+    "expected" : "Ask KT",
     "input" : "ask kay tee"
   },
   {
@@ -679,7 +679,7 @@
         "replacement" : "Qwen"
       }
     ],
-    "expected" : "the model Qwen is small",
+    "expected" : "The model Qwen is small",
     "input" : "the model quen is small"
   },
   {
@@ -691,7 +691,7 @@
         "replacement" : "Qwen"
       }
     ],
-    "expected" : "the model queen is small",
+    "expected" : "The model queen is small",
     "input" : "the model queen is small"
   },
   {
@@ -703,7 +703,7 @@
         "replacement" : "macOS"
       }
     ],
-    "expected" : "on macOS and macOS",
+    "expected" : "On macOS and macOS",
     "input" : "on Mac OS and macos"
   },
   {

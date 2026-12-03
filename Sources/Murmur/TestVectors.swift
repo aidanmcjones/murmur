@@ -360,7 +360,94 @@ enum TestVectors {
                 ej.append(d)
             }
             return ["entries": ej, "input": input, "before": before,
-                    "expected": Post.finalize(input, before: before, dictionary: entries)]
+                    "expected": Post.finalize(input, before: before, after: nil, dictionary: entries)]
+        }
+    }
+
+    // MARK: join (Punct.polish + Join.fit via Post.finalize; empty dictionary)
+    static let joinRows: [(String, String?, String?, [String])] = [
+        // mid-sentence: lowercase a sentence-case common word
+        ("Grocery store.", "I went to the ", " and bought milk.", []),
+        ("Then we left early", "We ate,", nil, []),
+        ("The results were clear", "see e.g. ", nil, []),
+        ("Hello there", "she said ", nil, []),
+        ("Don't forget the milk", "and ", nil, []),
+        // kept: proper nouns, I, acronyms, vocabulary, internal capitals, digits
+        ("Friday works for me", "Let's meet on ", nil, []),
+        ("John said hi", "I asked ", nil, []),
+        ("Texas is big", "We drove through ", nil, []),
+        ("John's car is red", "then ", nil, []),
+        ("I think so", "and ", nil, []),
+        ("I'm here now", "well, ", nil, []),
+        ("NASA called again", "then ", nil, []),
+        ("Murmur works well", "I think ", nil, ["Murmur"]),
+        ("Murmur works well", "I think ", nil, []),
+        ("Covid19 cases rose", "the ", nil, []),
+        // start of a sentence / field / line / bullet
+        ("the plan", "Hello. ", nil, []),
+        ("the plan", "Hello.", nil, []),
+        ("the plan", "Really?\" ", nil, []),
+        ("the plan", "", nil, []),
+        ("the plan", "Line one\n", nil, []),
+        ("buy milk", "- ", nil, []),
+        ("buy milk", "notes\n  * ", nil, []),
+        ("buy milk", "1. ", nil, []),
+        ("buy milk", "2)", nil, []),
+        ("iPhone sales rose", "Done. ", nil, []),
+        // neutral and unknown
+        ("The end is near", "quote\" ", nil, []),
+        ("the plan", nil, nil, []),
+        ("Grocery store.", nil, nil, []),
+        ("Grocery store", nil, "and more", []),
+        // leading space rules
+        ("hello world", "(", nil, []),
+        ("Hello world", "say \u{201C}", nil, []),
+        (", and more", "word", nil, []),
+        ("the plan", "word", nil, []),
+        ("Then it broke", "it worked \u{2014}", nil, []),
+        // trailing punctuation and space from `after`
+        ("We should go now.", "", " because it rains", []),
+        ("It costs five dollars.", "", " 10 more", []),
+        ("We should go now.", "", ", but later", []),
+        ("Is it done?", "", "? yes", []),
+        ("We should go now.", "", "\nNext line", []),
+        ("We meet at 5 a.m.", "", " tomorrow", []),
+        ("Bring pens, paper, etc.", "", " and more", []),
+        ("Wait for it...", "", " then go", []),
+        ("we should go now", "Hello ", "Thanks", []),
+        ("we should go now", "", "(maybe)", []),
+        ("we should go now", "", " later", []),
+        // Punct.polish
+        ("It reached neurodegeneration. based on the data", nil, nil, []),
+        ("I like KG. with just one", nil, nil, []),
+        ("Ask Dr Nieu about it", nil, nil, []),
+        ("Ask Mrs Smith today", nil, nil, []),
+        ("Use the tool, i.e. the hammer", nil, nil, []),
+        ("Meet at 9 a.m. then lunch", nil, nil, []),
+        ("Bring pens etc. and paper", nil, nil, []),
+        ("It is in the U.S. now", nil, nil, []),
+        ("It ended... and then", nil, nil, []),
+        ("This works. We should ship it", nil, nil, []),
+        ("This works. Ship it", nil, nil, []),
+        ("Ask Dr. Nieu about the plan", nil, nil, []),
+        ("Sounds good.", nil, nil, []),
+        ("Thanks.", nil, nil, []),
+        ("Wait...", nil, nil, []),
+        ("No.", nil, nil, []),
+        ("Hi. Thanks.", nil, nil, []),
+        ("We should go now.", nil, nil, []),
+        ("Well,, yes it is", nil, nil, []),
+        ("We are done,.", nil, nil, []),
+        ("We are done, .", nil, nil, []),
+        ("Really;?", nil, nil, []),
+        ("Stop.. now please", nil, nil, []),
+        ("Wait... ok then", nil, nil, []),
+    ]
+
+    static func joinCases() -> [[String: Any]] {
+        joinRows.map { input, before, after, vocab in
+            ["input": input, "before": before.map { $0 as Any } ?? NSNull(), "after": after.map { $0 as Any } ?? NSNull(),
+             "vocab": vocab, "expected": Post.finalize(input, before: before, after: after, dictionary: [], vocab: vocab)]
         }
     }
 
@@ -370,7 +457,8 @@ enum TestVectors {
     }
 
     static func all() -> [(String, [[String: Any]])] {
-        [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases())]
+        [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases()),
+         ("join.json", joinCases())]
     }
 
     static func dump(dir: String) -> Int32 {
@@ -419,7 +507,14 @@ enum TestVectors {
                         guard let ph = r["phrase"] as? String else { fail("\(name)[\(i)]: entry without phrase"); continue }
                         es.append(DictEntry(phrase: ph, replacement: r["replacement"] as? String, learned: r["learned"] as? Bool))
                     }
-                    got = Post.finalize(input, before: before, dictionary: es)
+                    got = Post.finalize(input, before: before, after: nil, dictionary: es)
+                case "join.json":
+                    guard let input = c["input"] as? String, let vocab = c["vocab"] as? [String],
+                          c["before"] is String || c["before"] is NSNull, c["after"] is String || c["after"] is NSNull else {
+                        fail("\(name)[\(i)]: missing input, vocab, before or after"); continue
+                    }
+                    got = Post.finalize(input, before: c["before"] as? String, after: c["after"] as? String,
+                                        dictionary: [], vocab: vocab)
                 default:
                     guard i < fresh.count else { fail("\(name)[\(i)]: extra case"); continue }
                     got = fresh[i]["expected"] ?? NSNull()

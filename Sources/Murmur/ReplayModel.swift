@@ -305,6 +305,12 @@ struct ReplayModel {
 
     var awaiting: Bool { awaitingCaret }
 
+    /// No key or mouse event reached the model since the paste (nothing typed, moved, clicked or queued).
+    var untouched: Bool {
+        frozen == nil && !awaitingCaret && queue.isEmpty
+            && counts.text + counts.delete + counts.nav + counts.mouse + counts.other == 0
+    }
+
     /// Applies the looked-up selection (it already reflects the triggering key), then the queued keys.
     /// When AX had nothing, `fallback` (the triggering key) is replayed instead, else the model freezes with `failKind`.
     mutating func resolve(_ s: Selection?, fallback: Event? = nil, failKind: String) {

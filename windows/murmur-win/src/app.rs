@@ -127,7 +127,7 @@ pub fn on_suggestion(heard: &str, wanted: &str, action: usize) {
 
 struct Session {
     exe: String,
-    probe: Receiver<String>,
+    probe: Receiver<Option<String>>,
     started: Instant,
 }
 
@@ -144,7 +144,7 @@ fn finish(s: Session, rec: &Recorder, learner: &Sender<LCmd>) {
         return;
     }
     ui::post(UiCmd::Transcribing);
-    let before = s.probe.recv_timeout(Duration::from_millis(150)).unwrap_or_default();
+    let before = s.probe.recv_timeout(Duration::from_millis(150)).unwrap_or(None);
     let ctx = Ctx { app_name: win32::friendly_name(&s.exe), exe: s.exe.clone(), before };
     let cfg = config();
     let dict = load_dictionary();

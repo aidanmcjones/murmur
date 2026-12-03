@@ -1,0 +1,623 @@
+[
+  {
+    "after" : " and bought milk.",
+    "before" : "I went to the ",
+    "expected" : "grocery store",
+    "input" : "Grocery store.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "We ate,",
+    "expected" : " then we left early",
+    "input" : "Then we left early",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "see e.g. ",
+    "expected" : "the results were clear",
+    "input" : "The results were clear",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "she said ",
+    "expected" : "hello there",
+    "input" : "Hello there",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "and ",
+    "expected" : "don't forget the milk",
+    "input" : "Don't forget the milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Let's meet on ",
+    "expected" : "Friday works for me",
+    "input" : "Friday works for me",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I asked ",
+    "expected" : "John said hi",
+    "input" : "John said hi",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "We drove through ",
+    "expected" : "Texas is big",
+    "input" : "Texas is big",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "then ",
+    "expected" : "John's car is red",
+    "input" : "John's car is red",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "and ",
+    "expected" : "I think so",
+    "input" : "I think so",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "well, ",
+    "expected" : "I'm here now",
+    "input" : "I'm here now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "then ",
+    "expected" : "NASA called again",
+    "input" : "NASA called again",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I think ",
+    "expected" : "Murmur works well",
+    "input" : "Murmur works well",
+    "vocab" : [
+      "Murmur"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "I think ",
+    "expected" : "murmur works well",
+    "input" : "Murmur works well",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "the ",
+    "expected" : "Covid19 cases rose",
+    "input" : "Covid19 cases rose",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello. ",
+    "expected" : "The plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Hello.",
+    "expected" : " The plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Really?\" ",
+    "expected" : "The plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "",
+    "expected" : "The plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Line one\n",
+    "expected" : "The plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "- ",
+    "expected" : "Buy milk",
+    "input" : "buy milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "notes\n  * ",
+    "expected" : "Buy milk",
+    "input" : "buy milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "1. ",
+    "expected" : "Buy milk",
+    "input" : "buy milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "2)",
+    "expected" : " Buy milk",
+    "input" : "buy milk",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Done. ",
+    "expected" : "iPhone sales rose",
+    "input" : "iPhone sales rose",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "quote\" ",
+    "expected" : "The end is near",
+    "input" : "The end is near",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "the plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Grocery store",
+    "input" : "Grocery store.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : "and more",
+    "before" : null,
+    "expected" : "Grocery store ",
+    "input" : "Grocery store",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "(",
+    "expected" : "hello world",
+    "input" : "hello world",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "say “",
+    "expected" : "Hello world",
+    "input" : "Hello world",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "word",
+    "expected" : ", and more",
+    "input" : ", and more",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "word",
+    "expected" : " the plan",
+    "input" : "the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "it worked —",
+    "expected" : "then it broke",
+    "input" : "Then it broke",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " because it rains",
+    "before" : "",
+    "expected" : "We should go now",
+    "input" : "We should go now.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " 10 more",
+    "before" : "",
+    "expected" : "It costs five dollars",
+    "input" : "It costs five dollars.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : ", but later",
+    "before" : "",
+    "expected" : "We should go now",
+    "input" : "We should go now.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : "? yes",
+    "before" : "",
+    "expected" : "Is it done",
+    "input" : "Is it done?",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : "\nNext line",
+    "before" : "",
+    "expected" : "We should go now.",
+    "input" : "We should go now.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " tomorrow",
+    "before" : "",
+    "expected" : "We meet at 5 a.m.",
+    "input" : "We meet at 5 a.m.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " and more",
+    "before" : "",
+    "expected" : "Bring pens, paper, etc.",
+    "input" : "Bring pens, paper, etc.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " then go",
+    "before" : "",
+    "expected" : "Wait for it...",
+    "input" : "Wait for it...",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : "Thanks",
+    "before" : "Hello ",
+    "expected" : "we should go now ",
+    "input" : "we should go now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : "(maybe)",
+    "before" : "",
+    "expected" : "We should go now ",
+    "input" : "we should go now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : " later",
+    "before" : "",
+    "expected" : "We should go now",
+    "input" : "we should go now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "It reached neurodegeneration based on the data",
+    "input" : "It reached neurodegeneration. based on the data",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "I like KG with just one",
+    "input" : "I like KG. with just one",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Ask Dr. Nieu about it",
+    "input" : "Ask Dr Nieu about it",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Ask Mrs. Smith today",
+    "input" : "Ask Mrs Smith today",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Use the tool, i.e. the hammer",
+    "input" : "Use the tool, i.e. the hammer",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Meet at 9 a.m. then lunch",
+    "input" : "Meet at 9 a.m. then lunch",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Bring pens etc. and paper",
+    "input" : "Bring pens etc. and paper",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "It is in the U.S. now",
+    "input" : "It is in the U.S. now",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "It ended... and then",
+    "input" : "It ended... and then",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "This works. We should ship it.",
+    "input" : "This works. We should ship it",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "This works. Ship it",
+    "input" : "This works. Ship it",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Ask Dr. Nieu about the plan",
+    "input" : "Ask Dr. Nieu about the plan",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Sounds good",
+    "input" : "Sounds good.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Thanks",
+    "input" : "Thanks.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Wait...",
+    "input" : "Wait...",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "No.",
+    "input" : "No.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Hi. Thanks.",
+    "input" : "Hi. Thanks.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We should go now.",
+    "input" : "We should go now.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Well, yes it is",
+    "input" : "Well,, yes it is",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We are done.",
+    "input" : "We are done,.",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "We are done.",
+    "input" : "We are done, .",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Really?",
+    "input" : "Really;?",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Stop now please",
+    "input" : "Stop.. now please",
+    "vocab" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "Wait... ok then",
+    "input" : "Wait... ok then",
+    "vocab" : [
+
+    ]
+  }
+]

@@ -3,7 +3,8 @@ Verify with `Murmur --check-test-vectors shared/test-vectors`. Do not hand-edit.
 
 - cleanup.json: `input`, `bundle_id` -> `expected` is the deterministic (non-LLM) cleanup. `needs_llm` marks transcripts the app would also send to the LLM (self-corrections, numbers, spoken punctuation, lists); `style` is the app style key.
 - learn.json: `kind: candidate` (pasted, edited -> expected heard/wanted or null) and `kind: replay` (key events applied to pasted -> result, frozen, expected candidate).
-- dictionary.json: `entries` (+ `before` text) applied to `input` -> `expected` (exact and fuzzy learned replacements).
+- dictionary.json: `entries` (+ `before` text) applied to `input` -> `expected` via the full paste-time finalize (exact and fuzzy learned replacements, then punctuation polish and join; `after` is null).
+- join.json: `input`, `before`, `after` (string, or null = unreadable), `vocab` (terms kept as spoken) -> `expected` from `Post.finalize` with an empty dictionary: `Punct.polish` (pause periods, title periods, final period, short-fragment period, doubled punctuation) then `Join.fit` (first-word case from `before`, leading space, trailing punctuation/space from `after`).
 
 ### learn.json replay events
 
