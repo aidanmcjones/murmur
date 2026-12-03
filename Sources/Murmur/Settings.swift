@@ -145,6 +145,8 @@ struct DictEntry: Codable, Equatable {
     var replacement: String?
     /// Rule created from an accepted suggestion / manual add: also matched fuzzily (see Fuzzy.norm).
     var learned: Bool? = nil
+    /// Added automatically after the same correction was seen 3 times; pruned when unused for 60 days.
+    var auto: Bool? = nil
 }
 
 enum UserDictionary {
@@ -163,9 +165,18 @@ enum UserDictionary {
     /// Adds the deterministic fix (heard -> wanted) and the plain vocabulary term; returns entries added.
     /// `heard` may be empty (manual add of just the correct spelling).
     @discardableResult
-    static func addLearned(heard: String?, wanted: String) -> Int {
+    static func addLearned(heard: String?, wanted: String, auto: Bool = false) -> Int {
         var entries = load()
+        let added = addLearned(heard: heard, wanted: wanted, auto: auto, to: &entries)
+        if added > 0 { save(entries) }
+        return added
+    }
+
+    /// In-memory form of `addLearned`; `auto` marks the new entries as auto-added (prunable).
+    @discardableResult
+    static func addLearned(heard: String?, wanted: String, auto: Bool, to entries: inout [DictEntry]) -> Int {
         var added = 0
+        let a: Bool? = auto ? true : nil
         let h = (heard ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !h.isEmpty {
             let hn = Fuzzy.norm(h)
@@ -174,12 +185,30 @@ enum UserDictionary {
                 return $0.phrase.lowercased() == h.lowercased()
                     || (Fuzzy.norm($0.phrase) == hn && r.lowercased() == wanted.lowercased())
             }
-            if !hasFix { entries.append(DictEntry(phrase: h, replacement: wanted, learned: true)); added += 1 }
+            if !hasFix { entries.append(DictEntry(phrase: h, replacement: wanted, learned: true, auto: a)); added += 1 }
         }
         let hasTerm = entries.contains { $0.phrase.lowercased() == wanted.lowercased() && ($0.replacement ?? "").isEmpty }
-        if !hasTerm { entries.append(DictEntry(phrase: wanted)); added += 1 }
-        if added > 0 { save(entries) }
+        if !hasTerm { entries.append(DictEntry(phrase: wanted, auto: a)); added += 1 }
         return added
+    }
+
+    /// At launch: drops auto-added entries unused for 60 days (manual entries never) and stamps unstamped auto entries.
+    static func pruneAuto(now: Date = Date()) {
+        let entries = load()
+        guard entries.contains(where: { $0.auto == true }) else { return }
+        let kept = VocabStats.update { s -> [DictEntry] in
+            for e in entries where e.auto == true && s.terms[VocabStats.key(e)] == nil { s.touch(VocabStats.key(e), now: now, hit: false) }
+            return s.prune(entries, now: now)
+        }
+        if kept.count != entries.count {
+            DebugLog.log("vocab: pruned \(entries.count - kept.count) unused auto entries")
+            save(kept)
+        }
+    }
+
+    /// Plain terms ordered by use (hits, then recency) from the stats sidecar.
+    static func rankedVocabulary(_ entries: [DictEntry]) -> [String] {
+        VocabStats.load().ranked(entries)
     }
 
     static func ensureFile() {

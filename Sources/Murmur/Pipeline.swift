@@ -105,7 +105,7 @@ enum Pipeline {
         let dict = UserDictionary.load()
         let vocab = UserDictionary.vocabulary(dict)
         var prompt = ""
-        for v in vocab {
+        for v in UserDictionary.rankedVocabulary(dict) {  // most-used first: the Whisper prompt is length-capped
             let next = prompt.isEmpty ? v : prompt + ", " + v
             if next.count > 700 { break }  // ~200 tokens
             prompt = next

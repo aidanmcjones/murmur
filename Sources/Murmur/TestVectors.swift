@@ -393,6 +393,9 @@ enum TestVectors {
             ([e("swift ui", "SwiftUI", learned: true)], "swift-ui, swift ui, swiftui", ""),
             ([e("home brew", "Homebrew", learned: true)], "Home Brew works", ""),
             ([e("web hook", "webhook", learned: true)], "the web hook fires", "ok"),
+            // vocabulary snap (terms and names in `before`)
+            ([e("Kolabtree", nil)], "take control of my Colabtree tab", ""),
+            ([], "ask waldren about it", "Notes from Dr. Waldron. "),
         ]
         return rows.map { entries, input, before in
             var ej: [[String: Any]] = []

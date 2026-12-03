@@ -109,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Settings.migrateHotkey()
         VocabLearner.installDebugHooks()
         VocabLearner.recoverAXAttrs()
+        DispatchQueue.global(qos: .utility).async { UserDictionary.pruneAuto() }
         hotkey.onStart = { [weak self] in self?.beginRecording() ?? false }
         hotkey.onStop = { [weak self] in self?.finishRecording() }
         hotkey.onCancel = { [weak self] in self?.cancelRecording() }
@@ -265,6 +266,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let r = result {
                     Inserter.insert(r.final, bundleId: c.bundleId)
                     VocabLearner.shared.pasted(r.final, bundleId: c.bundleId)
+                    let final = r.final
+                    DispatchQueue.global(qos: .utility).async {
+                        let dict = UserDictionary.load()
+                        VocabStats.update { _ = $0.recordHits(final: final, dictionary: dict) }
+                    }
                     History.append(HistoryEntry(ts: ISO8601DateFormatter().string(from: t0), raw: r.raw, cleaned: r.final,
                                                 app: c.bundleId, asrMs: r.asrMs, llmMs: r.llmMs,
                                                 totalMs: Int(Date().timeIntervalSince(t0) * 1000), spec: useSpec,

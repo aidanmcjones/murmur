@@ -12,14 +12,17 @@ pub struct DictEntry {
     /// Rule created from an accepted suggestion / manual add: also matched fuzzily.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub learned: Option<bool>,
+    /// Added automatically after the same correction was seen 3 times (macOS adaptive vocabulary); prunable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<bool>,
 }
 
 impl DictEntry {
     pub fn term(phrase: &str) -> DictEntry {
-        DictEntry { phrase: phrase.into(), replacement: None, learned: None }
+        DictEntry { phrase: phrase.into(), replacement: None, learned: None, auto: None }
     }
     pub fn learned(phrase: &str, replacement: &str) -> DictEntry {
-        DictEntry { phrase: phrase.into(), replacement: Some(replacement.into()), learned: Some(true) }
+        DictEntry { phrase: phrase.into(), replacement: Some(replacement.into()), learned: Some(true), auto: None }
     }
 }
 
@@ -208,15 +211,15 @@ mod tests {
         for (i, want) in cases {
             assert_eq!(apply_dictionary(i, &dict), want, "input {i}");
         }
-        let hand = apply_dictionary("say Colab tree", &[DictEntry { phrase: "collab tree".into(), replacement: Some("Kolabtree".into()), learned: None }]);
+        let hand = apply_dictionary("say Colab tree", &[DictEntry { phrase: "collab tree".into(), replacement: Some("Kolabtree".into()), learned: None, auto: None }]);
         assert_eq!(hand, "say Colab tree");
     }
 
     #[test]
     fn exact_is_whole_word_and_case_insensitive() {
-        let d = vec![DictEntry { phrase: "murmur".into(), replacement: Some("Murmur".into()), learned: None }];
+        let d = vec![DictEntry { phrase: "murmur".into(), replacement: Some("Murmur".into()), learned: None, auto: None }];
         assert_eq!(apply_dictionary("a MURMUR and murmurs", &d), "a Murmur and murmurs");
-        let d2 = vec![DictEntry { phrase: "c++".into(), replacement: Some("C plus plus".into()), learned: None }];
+        let d2 = vec![DictEntry { phrase: "c++".into(), replacement: Some("C plus plus".into()), learned: None, auto: None }];
         assert_eq!(apply_dictionary("I like c++ a lot", &d2), "I like C plus plus a lot");
     }
 
@@ -237,5 +240,18 @@ mod tests {
         let json = dictionary_to_json(&e);
         assert_eq!(parse_dictionary(&json), e);
         assert!(json.contains("\"learned\": true"));
+    }
+
+    #[test]
+    fn auto_field_round_trip() {
+        let mut a = DictEntry::learned("collab tree", "Kolabtree");
+        a.auto = Some(true);
+        let e = vec![a, DictEntry::term("Niu")];
+        let json = dictionary_to_json(&e);
+        assert!(json.contains("\"auto\": true"));
+        assert_eq!(json.matches("\"auto\"").count(), 1);
+        assert_eq!(parse_dictionary(&json), e);
+        let legacy = parse_dictionary(r#"[{"phrase":"Old","learned":true}]"#);
+        assert_eq!(legacy[0].auto, None);
     }
 }

@@ -741,5 +741,24 @@
     ],
     "expected" : " the webhook fires",
     "input" : "the web hook fires"
+  },
+  {
+    "before" : "",
+    "entries" : [
+      {
+        "phrase" : "Kolabtree",
+        "replacement" : null
+      }
+    ],
+    "expected" : "Take control of my Kolabtree tab",
+    "input" : "take control of my Colabtree tab"
+  },
+  {
+    "before" : "Notes from Dr. Waldron. ",
+    "entries" : [
+
+    ],
+    "expected" : "Ask Waldron about it",
+    "input" : "ask waldren about it"
   }
 ]

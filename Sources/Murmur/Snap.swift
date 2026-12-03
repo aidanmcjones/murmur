@@ -7,8 +7,8 @@ import Foundation
 enum Snap {
     static let termThreshold = 0.85
     static let contextThreshold = 0.9
-    /// Same phonetic key: a looser spelling floor ("waldren" vs "Waldron").
-    static let soundFloor = 0.75
+    /// Identical phonetic key: context names use the term threshold instead ("waldren" vs "Waldron").
+    static let soundFloor = 0.85
     /// Context harvest window: last/first N words of the text before/after the caret.
     static let contextWords = 300
 

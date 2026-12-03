@@ -10,8 +10,8 @@ use std::collections::HashSet;
 
 pub const TERM_THRESHOLD: f64 = 0.85;
 pub const CONTEXT_THRESHOLD: f64 = 0.9;
-/// Same phonetic key: a looser spelling floor ("waldren" vs "Waldron").
-pub const SOUND_FLOOR: f64 = 0.75;
+/// Identical phonetic key: context names use the term threshold instead ("waldren" vs "Waldron").
+pub const SOUND_FLOOR: f64 = 0.85;
 /// Context harvest window: last/first N words of the text before/after the caret.
 pub const CONTEXT_WORDS: usize = 300;
 
