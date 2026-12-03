@@ -24,9 +24,14 @@ struct VocabStats: Codable, Equatable {
 
     static var url: URL { Paths.support.appendingPathComponent("vocab_stats.json") }
 
-    static func load(from u: URL = url) -> VocabStats {
-        guard let d = try? Data(contentsOf: u), let s = try? JSONDecoder().decode(VocabStats.self, from: d) else { return VocabStats() }
-        return s
+    /// Read-only callers: a missing or unreadable sidecar reads as empty (never written from here).
+    static func load(from u: URL = url) -> VocabStats { loadStrict(from: u) ?? VocabStats() }
+
+    /// nil when the file exists but cannot be read or decoded.
+    static func loadStrict(from u: URL = url) -> VocabStats? {
+        guard FileManager.default.fileExists(atPath: u.path) else { return VocabStats() }
+        guard let d = try? Data(contentsOf: u) else { return nil }
+        return try? JSONDecoder().decode(VocabStats.self, from: d)
     }
 
     func save(to u: URL = VocabStats.url) {
@@ -37,13 +42,24 @@ struct VocabStats: Codable, Equatable {
 
     private static let lock = NSLock()
 
-    /// Serialized load -> modify -> save of the app's sidecar.
+    /// Serialized load -> modify -> save of the app's sidecar. A corrupt sidecar is first moved to
+    /// vocab_stats.json.bad (replacing an older .bad) and logged, then the stats start fresh.
     @discardableResult
-    static func update<T>(_ f: (inout VocabStats) -> T) -> T {
+    static func update<T>(at u: URL = url, log: Bool = true, _ f: (inout VocabStats) -> T) -> T {
         lock.lock(); defer { lock.unlock() }
-        var s = load()
+        var s: VocabStats
+        if let l = loadStrict(from: u) {
+            s = l
+        } else {
+            let bad = u.appendingPathExtension("bad")
+            try? FileManager.default.removeItem(at: bad)
+            let moved = (try? FileManager.default.moveItem(at: u, to: bad)) != nil
+            if log { DebugLog.log("vocab: \(u.lastPathComponent) unreadable, \(moved ? "moved to \(bad.lastPathComponent)" : "backup failed"); starting fresh") }
+            guard moved else { var tmp = VocabStats(); return f(&tmp) }  // could not back up: leave the file alone
+            s = VocabStats()
+        }
         let r = f(&s)
-        s.save()
+        s.save(to: u)
         return r
     }
 
@@ -191,6 +207,24 @@ struct VocabStats: Codable, Equatable {
         let de = (try? JSONEncoder().encode(entries)).flatMap { try? JSONDecoder().decode([DictEntry].self, from: $0) }
         let legacy = try? JSONDecoder().decode([DictEntry].self, from: Data(#"[{"phrase":"Old","learned":true}]"#.utf8))
         check("stats-sidecar-round-trip", back == rt && !back.terms.isEmpty && de == entries && legacy?.first?.auto == nil)
+        // Corrupt sidecar: backed up to .bad (content kept), then fresh stats are written.
+        let bad = Data("{not json".utf8)
+        try? bad.write(to: f)
+        let n = VocabStats.update(at: f, log: false) { $0.recordCorrection(heard: "glorp", wanted: "Zyntrex") }
+        let backup = try? Data(contentsOf: f.appendingPathExtension("bad"))
+        check("stats-corrupt-backed-up", n == 1 && backup == bad && VocabStats.loadStrict(from: f)?.corrections.count == 1)
+        // Corrupt dictionary.json: modify refuses and leaves the file byte-for-byte; concurrent writers lose nothing.
+        let df = dir.appendingPathComponent("dictionary.json")
+        try? bad.write(to: df)
+        let r1 = UserDictionary.modify(at: df) { UserDictionary.addLearned(heard: "glorp", wanted: "Zyntrex", auto: false, to: &$0) }
+        let untouched = (try? Data(contentsOf: df)) == bad
+        try? FileManager.default.removeItem(at: df)
+        let r2 = UserDictionary.modify(at: df) { UserDictionary.addLearned(heard: "glorp", wanted: "Zyntrex", auto: false, to: &$0) }
+        DispatchQueue.concurrentPerform(iterations: 20) { k in
+            UserDictionary.modify(at: df) { UserDictionary.addLearned(heard: nil, wanted: "Term\(k)x", auto: true, to: &$0) }
+        }
+        let final = UserDictionary.loadStrict(from: df)
+        check("dictionary-corrupt-not-overwritten", r1 == nil && untouched && r2 == 2 && final?.count == 22)
         return fails
     }
 }

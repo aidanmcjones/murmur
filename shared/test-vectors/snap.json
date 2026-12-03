@@ -129,7 +129,7 @@
   {
     "after" : null,
     "before" : "see the kubectl docs",
-    "expected" : "run kubectl get pods",
+    "expected" : "run kubectel get pods",
     "input" : "run kubectel get pods",
     "terms" : [
 
@@ -142,6 +142,78 @@
     "input" : "my colabtree and waldren notes",
     "terms" : [
       "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "two Kolabtrees and a Kolabtree's tab",
+    "input" : "two Kolabtrees and a Kolabtree's tab",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Notes from Dr. Waldron.",
+    "expected" : "the Waldrons came",
+    "input" : "the Waldrons came",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : null,
+    "expected" : "visit colabtree.com or colabtree/x or my_colabtree now",
+    "input" : "visit colabtree.com or colabtree/x or my_colabtree now",
+    "terms" : [
+      "Kolabtree"
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Notes from Dr. Waldron.",
+    "expected" : "mail x.waldren@y.com",
+    "input" : "mail x.waldren@y.com",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "see Waldren.io and Waldren.io",
+    "expected" : "ask waldran today",
+    "input" : "ask waldran today",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Stephen said hi.",
+    "expected" : "ask Steven and Stefan",
+    "input" : "ask Steven and Stefan",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "Stephen said hi. Stephen again.",
+    "expected" : "ask Steven and Stefan",
+    "input" : "ask Steven and Stefan",
+    "terms" : [
+
+    ]
+  },
+  {
+    "after" : null,
+    "before" : "kubectl get pods; kubectl apply",
+    "expected" : "run kubectl get pods",
+    "input" : "run kubectel get pods",
+    "terms" : [
+
     ]
   }
 ]
