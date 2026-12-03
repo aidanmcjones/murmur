@@ -62,3 +62,35 @@ Opt out: `defaults write com.aidanjones.murmur parakeetBoost -bool false`.
 
 Remaining misses (both modes) are mostly names Ultra splits or respells beyond the 0.7 similarity floor, spelled
 acronyms spoken letter by letter, and short terms that sound like common words.
+
+## Merged build (a1bb247: boost + Snap + VocabStats), 2026-12-03
+
+Same harness, fresh scratch copy of the live dictionary (`MURMUR_SUPPORT_DIR`), final now includes Snap.
+
+Vocab-dense set (84 clips, 132 term occurrences):
+
+| output | term acc | term acc (exact case) | false term insertions | WER |
+|---|---|---|---|---|
+| raw, boost off | 47.7% (63/132) | 38.6% | 0 | 16.05% |
+| raw, boost on | 57.6% (76/132) | 48.5% | 0 | 14.04% |
+| final, boost off | 53.0% (70/132) | 43.9% | 0 | 14.90% |
+| final, boost on | 59.1% (78/132) | 50.0% | 0 | 13.61% |
+
+Snap adds 3 term hits with boost off (50.8% -> 53.0% final) and none with boost on (boost already fixed those).
+ASR latency p50 off 38 / on 56 ms, paired on-off p50 +18 ms, p90 +20 ms.
+
+General speech: the 80 Wispr Flow clips of `eval/data/set.jsonl` (reference = WF output), user's real dictionary loaded:
+
+| output | WER vs WF | FER vs WF | clips with a dictionary term not in the reference |
+|---|---|---|---|
+| raw, boost off | 5.62% | 12.46% | 0 |
+| raw, boost on | 5.54% | 12.38% | 1 |
+| final, boost off | 5.46% | 12.10% | 0 |
+| final, boost on | 5.38% | 12.02% | 1 |
+
+Boost: WER -0.08 pt, FER -0.08 pt. Final pass (dictionary + Snap): WER -0.16 pt, FER -0.36 pt in both modes.
+The single flagged clip is a true correction, not a false insertion: the speaker said the brand name, boost-off
+transcribed it as two unrelated words, and boost wrote the dictionary's spelling, which differs by one letter from the
+spelling WF used. Snap flagged no clip. No false insertion from boost or Snap on general speech, so no threshold change
+is proposed. (Side note: that dictionary entry's spelling may itself be a typo of the brand name.)
+Scorer: `eval/vocab_eval.py general <boost-eval jsonl> <set.jsonl> <dictionary.json>`.
