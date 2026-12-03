@@ -591,6 +591,8 @@ enum TestVectors {
         ([], "Karen said hi.", nil, "ask karin and Karin today"),
         (["Nolan"], nil, nil, "ask nolen and Nolen today"),
         ([], "Dr. Waldron", nil, "ask waldren today"),
+        // long names: the first vowel never gets the half cost
+        ([], "Elizabeth said hi.", nil, "ask alizabeth today"),
     ]
 
     static func snapCases() -> [[String: Any]] {

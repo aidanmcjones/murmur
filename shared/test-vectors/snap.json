@@ -251,5 +251,14 @@
     "terms" : [
 
     ]
+  },
+  {
+    "after" : null,
+    "before" : "Elizabeth said hi.",
+    "expected" : "ask alizabeth today",
+    "input" : "ask alizabeth today",
+    "terms" : [
+
+    ]
   }
 ]

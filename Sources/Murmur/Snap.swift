@@ -5,8 +5,9 @@ import Foundation
 /// ever snapped away, the term must normalize to >= 5 characters, and casing-only differences are left alone.
 /// Context terms (names in the text around the caret) snap with a stricter threshold and are never persisted.
 ///
-/// Spelling similarity is edit distance on `Fuzzy.norm` forms where a vowel-for-vowel substitution costs 0.5
-/// ("waldren" vs "Waldron" = 0.93), so a name seen once in the document snaps on a vowel slip but not on a different
+/// Spelling similarity is edit distance on `Fuzzy.norm` forms where a vowel-for-vowel substitution costs 0.5 only when
+/// the longer form has >= 7 characters and the vowel is not the word's first ("waldren" vs "Waldron" = 0.93; Allen vs
+/// Ellen and Karen vs Karin stay distinct), so a name seen once in the document snaps on a vowel slip but not on a different
 /// spelling of a similar name ("Steven" vs "Stephen" = 0.71). The looser same-sound floor applies only to context names
 /// seen at least twice.
 enum Snap {
