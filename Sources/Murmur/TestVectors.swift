@@ -575,6 +575,17 @@ enum TestVectors {
         ([], nil, "Regards, Okonkwo", "thanks okonkwa"),
         ([], "see the kubectl docs", nil, "run kubectel get pods"),
         (["Kolabtree"], "Dr. Waldron", nil, "my colabtree and waldren notes"),
+        // inflections of a term or context name stay
+        (["Kolabtree"], nil, nil, "two Kolabtrees and a Kolabtree's tab"),
+        ([], "Notes from Dr. Waldron.", nil, "the Waldrons came"),
+        // URLs, paths, emails, identifiers
+        (["Kolabtree"], nil, nil, "visit colabtree.com or colabtree/x or my_colabtree now"),
+        ([], "Notes from Dr. Waldron.", nil, "mail x.waldren@y.com"),
+        ([], "see Waldren.io and Waldren.io", nil, "ask waldran today"),
+        // similar names spelled differently; repeated lowercase context terms
+        ([], "Stephen said hi.", nil, "ask Steven and Stefan"),
+        ([], "Stephen said hi. Stephen again.", nil, "ask Steven and Stefan"),
+        ([], "kubectl get pods; kubectl apply", nil, "run kubectel get pods"),
     ]
 
     static func snapCases() -> [[String: Any]] {
