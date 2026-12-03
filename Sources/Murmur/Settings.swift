@@ -45,6 +45,11 @@ enum AsrEngine: String {
     case fast, accurate
 }
 
+/// Local cleanup model. Revert to the previous model with `defaults write <bundle id> cleanupModel qwen3-4b`.
+enum CleanupModel: String {
+    case s1Mini = "s1-mini", qwen3 = "qwen3-4b"
+}
+
 /// Keycodes + device-dependent flag bits for modifier keys, so left/right are distinguishable.
 enum KeyInfo {
     static let modifierBits: [Int: UInt64] = [
@@ -69,6 +74,9 @@ enum Settings {
     static var asrEngine: AsrEngine {
         get { AsrEngine(rawValue: UserDefaults.standard.string(forKey: "asrEngine") ?? "") ?? .fast }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "asrEngine") }
+    }
+    static var cleanupModel: CleanupModel {
+        CleanupModel(rawValue: UserDefaults.standard.string(forKey: "cleanupModel") ?? "") ?? .s1Mini
     }
     static var useFn: Bool {
         get { UserDefaults.standard.object(forKey: "useFn") as? Bool ?? true }
@@ -137,27 +145,58 @@ struct DictEntry: Codable, Equatable {
     var replacement: String?
     /// Rule created from an accepted suggestion / manual add: also matched fuzzily (see Fuzzy.norm).
     var learned: Bool? = nil
+    /// Added automatically after the same correction was seen 3 times; pruned when unused for 60 days.
+    var auto: Bool? = nil
 }
 
 enum UserDictionary {
-    static func load() -> [DictEntry] {
-        guard let d = try? Data(contentsOf: Paths.dictionary),
-              let e = try? JSONDecoder().decode([DictEntry].self, from: d) else { return [] }
-        return e
+    /// Serializes every load -> modify -> save of dictionary.json (learner, launch prune, menu add, Wispr import).
+    private static let lock = NSRecursiveLock()
+
+    static func load() -> [DictEntry] { loadStrict() ?? [] }
+
+    /// nil when the file exists but cannot be read or decoded: callers must not save over it.
+    static func loadStrict(from u: URL = Paths.dictionary) -> [DictEntry]? {
+        guard FileManager.default.fileExists(atPath: u.path) else { return [] }
+        guard let d = try? Data(contentsOf: u) else { return nil }
+        if d.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) { return [] }
+        return try? JSONDecoder().decode([DictEntry].self, from: d)
     }
 
-    static func save(_ entries: [DictEntry]) {
+    static func save(_ entries: [DictEntry], to u: URL = Paths.dictionary) {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-        if let d = try? enc.encode(entries) { try? d.write(to: Paths.dictionary) }
+        lock.lock(); defer { lock.unlock() }
+        if let d = try? enc.encode(entries) { try? d.write(to: u, options: .atomic) }
+    }
+
+    /// Locked load -> modify -> save (only when changed). nil, with the file untouched, when it is unreadable.
+    @discardableResult
+    static func modify<T>(at u: URL = Paths.dictionary, _ f: (inout [DictEntry]) -> T) -> T? {
+        lock.lock(); defer { lock.unlock() }
+        guard var e = loadStrict(from: u) else { return nil }
+        let before = e
+        let r = f(&e)
+        if e != before { save(e, to: u) }
+        return r
     }
 
     /// Adds the deterministic fix (heard -> wanted) and the plain vocabulary term; returns entries added.
     /// `heard` may be empty (manual add of just the correct spelling).
     @discardableResult
-    static func addLearned(heard: String?, wanted: String) -> Int {
-        var entries = load()
+    static func addLearned(heard: String?, wanted: String, auto: Bool = false) -> Int {
+        guard let added = modify({ addLearned(heard: heard, wanted: wanted, auto: auto, to: &$0) }) else {
+            DebugLog.log("vocab: dictionary.json unreadable, not adding \(wanted)")
+            return 0
+        }
+        return added
+    }
+
+    /// In-memory form of `addLearned`; `auto` marks the new entries as auto-added (prunable).
+    @discardableResult
+    static func addLearned(heard: String?, wanted: String, auto: Bool, to entries: inout [DictEntry]) -> Int {
         var added = 0
+        let a: Bool? = auto ? true : nil
         let h = (heard ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !h.isEmpty {
             let hn = Fuzzy.norm(h)
@@ -166,15 +205,36 @@ enum UserDictionary {
                 return $0.phrase.lowercased() == h.lowercased()
                     || (Fuzzy.norm($0.phrase) == hn && r.lowercased() == wanted.lowercased())
             }
-            if !hasFix { entries.append(DictEntry(phrase: h, replacement: wanted, learned: true)); added += 1 }
+            if !hasFix { entries.append(DictEntry(phrase: h, replacement: wanted, learned: true, auto: a)); added += 1 }
         }
         let hasTerm = entries.contains { $0.phrase.lowercased() == wanted.lowercased() && ($0.replacement ?? "").isEmpty }
-        if !hasTerm { entries.append(DictEntry(phrase: wanted)); added += 1 }
-        if added > 0 { save(entries) }
+        if !hasTerm { entries.append(DictEntry(phrase: wanted, auto: a)); added += 1 }
         return added
     }
 
+    /// At launch: drops auto-added entries unused for 60 days (manual entries never) and stamps unstamped auto entries.
+    static func pruneAuto(now: Date = Date()) {
+        let dropped = modify { entries -> Int in
+            guard entries.contains(where: { $0.auto == true }) else { return 0 }
+            let all = entries
+            let kept = VocabStats.update { s -> [DictEntry] in
+                for e in all where e.auto == true && s.terms[VocabStats.key(e)] == nil { s.touch(VocabStats.key(e), now: now, hit: false) }
+                return s.prune(all, now: now)
+            }
+            entries = kept
+            return all.count - kept.count
+        }
+        if dropped == nil { DebugLog.log("vocab: dictionary.json unreadable, prune skipped (file left as is)") }
+        else if let n = dropped, n > 0 { DebugLog.log("vocab: pruned \(n) unused auto entries") }
+    }
+
+    /// Plain terms ordered by use (hits, then recency) from the stats sidecar.
+    static func rankedVocabulary(_ entries: [DictEntry]) -> [String] {
+        VocabStats.load().ranked(entries)
+    }
+
     static func ensureFile() {
+        lock.lock(); defer { lock.unlock() }
         if !FileManager.default.fileExists(atPath: Paths.dictionary.path) { save([]) }
     }
 
@@ -204,22 +264,24 @@ enum UserDictionary {
         guard sqlite3_prepare_v2(db, "SELECT phrase, replacement FROM Dictionary WHERE isDeleted=0",
                                  -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
-        var existing = load()
-        var keys = Set(existing.map { $0.phrase.lowercased() })
-        var added = 0
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            guard let p = sqlite3_column_text(stmt, 0) else { continue }
-            let phrase = String(cString: p)
-            var rep: String?
-            if let r = sqlite3_column_text(stmt, 1) {
-                let s = String(cString: r)
-                if !s.isEmpty { rep = s }
+        let added = modify { existing -> Int in
+            var keys = Set(existing.map { $0.phrase.lowercased() })
+            var added = 0
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                guard let p = sqlite3_column_text(stmt, 0) else { continue }
+                let phrase = String(cString: p)
+                var rep: String?
+                if let r = sqlite3_column_text(stmt, 1) {
+                    let s = String(cString: r)
+                    if !s.isEmpty { rep = s }
+                }
+                if phrase.isEmpty || !keys.insert(phrase.lowercased()).inserted { continue }
+                existing.append(DictEntry(phrase: phrase, replacement: rep))
+                added += 1
             }
-            if phrase.isEmpty || !keys.insert(phrase.lowercased()).inserted { continue }
-            existing.append(DictEntry(phrase: phrase, replacement: rep))
-            added += 1
+            return added
         }
-        save(existing)
+        if added == nil { DebugLog.log("vocab: dictionary.json unreadable, Wispr import skipped") }
         return added
     }
 }

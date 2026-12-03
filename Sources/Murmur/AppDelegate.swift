@@ -11,8 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recorder = AudioRecorder()
     private let hud = HUD()
     private var state: State = .idle
-    private var ctx = AppContext(bundleId: "", appName: "", before: "")
-    private var probe: Task<String, Never>?
+    private var ctx = AppContext(bundleId: "", appName: "", before: nil, after: nil)
+    private var probe: Task<(String?, String?), Never>?
     private var startedAt = Date()
 
     // Speculative finish: run the pipeline during a pause, before the key is released.
@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static func fallback(raw: String, asrMs: Int, ctx: AppContext) -> PipelineResult {
         let cleaned = Cleanup.basicClean(raw)
         return PipelineResult(raw: raw, cleaned: cleaned,
-                              final: Post.finalize(cleaned, before: ctx.before, dictionary: UserDictionary.load()),
+                              final: Post.finalize(cleaned, before: ctx.before, after: ctx.after, dictionary: UserDictionary.load()),
                               asrMs: asrMs, llmMs: -1, mode: .timeout)
     }
     private var specJob: SpecJob?
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let box = RawBox()
         let task = Task { () -> PipelineResult? in
             var c = c0
-            if let probe { c.before = await probe.value }
+            if let probe { (c.before, c.after) = await probe.value }
             return await Pipeline.run(samples: snap, ctx: c, llmTimeout: 4, rawBox: box)
         }
         specJob = SpecJob(cut: count, task: task, speechEnd: specSpeechEnd, raw: box)
@@ -109,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Settings.migrateHotkey()
         VocabLearner.installDebugHooks()
         VocabLearner.recoverAXAttrs()
+        DispatchQueue.global(qos: .utility).async { UserDictionary.pruneAuto() }
         hotkey.onStart = { [weak self] in self?.beginRecording() ?? false }
         hotkey.onStop = { [weak self] in self?.finishRecording() }
         hotkey.onCancel = { [weak self] in self?.cancelRecording() }
@@ -172,8 +173,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return false
         }
         let app = NSWorkspace.shared.frontmostApplication
-        ctx = AppContext(bundleId: app?.bundleIdentifier ?? "", appName: app?.localizedName ?? "", before: "")
+        ctx = AppContext(bundleId: app?.bundleIdentifier ?? "", appName: app?.localizedName ?? "", before: nil, after: nil)
         specReset()
+        // Paste continuity: an untouched previous paste in this app is what precedes the caret (read before stop).
+        let continued = VocabLearner.shared.untouchedPaste(bundleId: ctx.bundleId)
         VocabLearner.shared.stop(evaluate: true)
         guard recorder.start() else {
             DebugLog.log("beginRecording: recorder.start failed")
@@ -181,10 +184,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return false
         }
         DebugLog.log("beginRecording ok app=\(ctx.bundleId)")
+        let bid = ctx.bundleId
         probe = Task {
-            await withCheckedContinuation { (k: CheckedContinuation<String, Never>) in
-                DispatchQueue.global(qos: .userInitiated).async { k.resume(returning: ContextProbe.textBeforeCursor()) }
+            let (b, a) = await withCheckedContinuation { (k: CheckedContinuation<(String?, String?), Never>) in
+                DispatchQueue.global(qos: .userInitiated).async { k.resume(returning: ContextProbe.textAroundCursor(bundleId: bid)) }
             }
+            return (b ?? continued, a)
         }
         state = .recording
         startedAt = Date()
@@ -233,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let t0 = Date()
         Task {
             var c1 = c0
-            if let probe { c1.before = await probe.value }
+            if let probe { (c1.before, c1.after) = await probe.value }
             let c = c1
             var result: PipelineResult?
             if useSpec, let job {
@@ -261,6 +266,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let r = result {
                     Inserter.insert(r.final, bundleId: c.bundleId)
                     VocabLearner.shared.pasted(r.final, bundleId: c.bundleId)
+                    let final = r.final
+                    DispatchQueue.global(qos: .utility).async {
+                        let dict = UserDictionary.load()
+                        VocabStats.update { _ = $0.recordHits(final: final, dictionary: dict) }
+                    }
                     History.append(HistoryEntry(ts: ISO8601DateFormatter().string(from: t0), raw: r.raw, cleaned: r.final,
                                                 app: c.bundleId, asrMs: r.asrMs, llmMs: r.llmMs,
                                                 totalMs: Int(Date().timeIntervalSince(t0) * 1000), spec: useSpec,

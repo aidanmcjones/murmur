@@ -2,6 +2,7 @@
 
 use crate::{re, replace_lit};
 use fancy_regex::Regex;
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 pub const PROMPT_TEMPLATE: &str =
@@ -87,17 +88,113 @@ fn num_word(w: &str) -> Option<&'static str> {
     })
 }
 
-pub fn norm_words(s: &str) -> Vec<String> {
+/// Spoken-number vocabulary: a run of these may be written as digits ("three hundred sixty five" -> "365").
+const NUMBER_WORDS: &str = "zero oh one two three four five six seven eight nine ten eleven twelve \
+    thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty \
+    ninety hundred thousand million billion trillion first second third fourth fifth sixth seventh eighth ninth \
+    tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth \
+    thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth hundredth thousandth percent dollar \
+    dollars cent cents point";
+/// Alone, these are ordinary words ("one of them", "a second", "point taken") and stay literal.
+const WEAK_NUMBER_WORDS: &[&str] = &["oh", "point", "percent", "dollar", "dollars", "cent", "cents", "second", "1", "first"];
+const S_IS: &str = "it that what who where when how why there here he she this everything nothing someone somebody \
+    everyone everybody something";
+/// Contractions (with and without the apostrophe ASR often drops) and their expansions; both sides are expanded.
+const CONTRACTIONS: &[(&str, &str)] = &[
+    ("can't", "can not"), ("won't", "will not"), ("shan't", "shall not"), ("cannot", "can not"), ("ain't", "is not"),
+    ("let's", "let us"), ("dont", "do not"), ("doesnt", "does not"), ("didnt", "did not"), ("cant", "can not"),
+    ("wont", "will not"), ("isnt", "is not"), ("arent", "are not"), ("wasnt", "was not"), ("werent", "were not"),
+    ("havent", "have not"), ("hasnt", "has not"), ("hadnt", "had not"), ("couldnt", "could not"),
+    ("wouldnt", "would not"), ("shouldnt", "should not"), ("im", "i am"), ("ive", "i have"), ("youre", "you are"),
+    ("youve", "you have"), ("youll", "you will"), ("theyre", "they are"), ("theyve", "they have"),
+    ("weve", "we have"), ("thats", "that is"), ("whats", "what is"), ("theres", "there is"), ("heres", "here is"),
+    ("hes", "he is"), ("shes", "she is"), ("its", "it is"), ("wheres", "where is"), ("whos", "who is"),
+    ("hows", "how is"), ("lets", "let us"), ("gonna", "going to"), ("wanna", "want to"), ("gotta", "got to"),
+];
+const CONTRACTION_SUFFIXES: &[(&str, &str)] =
+    &[("n't", " not"), ("'re", " are"), ("'ve", " have"), ("'ll", " will"), ("'m", " am"), ("'d", " would")];
+
+fn split_words(s: &str) -> Vec<String> {
+    s.split(' ').filter(|w| !w.is_empty()).map(String::from).collect()
+}
+
+pub fn expand_contraction(w: &str) -> Vec<String> {
+    if let Some((_, e)) = CONTRACTIONS.iter().find(|(k, _)| *k == w) {
+        return split_words(e);
+    }
+    for (suf, rep) in CONTRACTION_SUFFIXES {
+        if w.ends_with(suf) && w.chars().count() > suf.chars().count() {
+            return split_words(&format!("{}{rep}", &w[..w.len() - suf.len()]));
+        }
+    }
+    if let Some(stem) = w.strip_suffix("'s") {
+        if S_IS.split(' ').any(|x| x == stem) {
+            return vec![stem.to_string(), "is".to_string()];
+        }
+    }
+    vec![w.to_string()]
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TokKind {
+    Word,
+    Number,
+    Digit,
+}
+
+/// Lowercased words with contractions expanded; zero-ten become digits; each token tagged word / number word / digits.
+pub fn guard_tokens(s: &str) -> Vec<(String, TokKind)> {
+    static AMPM: OnceLock<Regex> = OnceLock::new();
     let lowered = s.to_lowercase().replace('\u{2019}', "'");
+    let lowered = AMPM.get_or_init(|| re(r"\b([ap])\.m\.")).replace_all(&lowered, "${1}m").into_owned();
     let cleaned: String = lowered
         .chars()
         .map(|c| if c.is_alphanumeric() || c == '\'' || c == '%' || c == '_' { c } else { ' ' })
         .collect();
-    cleaned
-        .split(' ')
-        .filter(|w| !w.is_empty())
-        .map(|w| num_word(w).map(String::from).unwrap_or_else(|| w.to_string()))
-        .collect()
+    let mut out = vec![];
+    for piece in cleaned.split(' ').filter(|w| !w.is_empty()) {
+        let trimmed = piece.trim_matches('\'');
+        for e in expand_contraction(if trimmed.is_empty() { piece } else { trimmed }) {
+            // So a lone written ordinal matches the lone spoken word ("the 1st of May").
+            let w = match e.as_str() {
+                "1st" => "first".to_string(),
+                "2nd" => "second".to_string(),
+                _ => e,
+            };
+            if w.chars().any(|c| c.is_numeric()) {
+                out.push((w, TokKind::Digit));
+            } else if NUMBER_WORDS.split(' ').any(|x| x == w) {
+                out.push((num_word(&w).map(String::from).unwrap_or(w), TokKind::Number));
+            } else {
+                out.push((w, TokKind::Word));
+            }
+        }
+    }
+    out
+}
+
+/// Each run of number words and/or digit tokens not literally in the raw text becomes one "#", so "eighteen thirty"
+/// matches "1830" and "two thirty" matches "2:30". Digits already in the raw text stay literal.
+pub fn canonical(toks: &[(String, TokKind)], raw_digits: &HashSet<String>) -> Vec<String> {
+    let numeric =
+        |t: &(String, TokKind)| t.1 == TokKind::Number || (t.1 == TokKind::Digit && !raw_digits.contains(&t.0));
+    let mut out = vec![];
+    let mut i = 0;
+    while i < toks.len() {
+        if !numeric(&toks[i]) {
+            out.push(toks[i].0.clone());
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < toks.len() && numeric(&toks[j]) {
+            j += 1;
+        }
+        let weak = j - i == 1 && WEAK_NUMBER_WORDS.contains(&toks[i].0.as_str());
+        out.push(if weak { toks[i].0.clone() } else { "#".to_string() });
+        i = j;
+    }
+    out
 }
 
 pub fn lcs(a: &[String], b: &[String]) -> usize {
@@ -123,11 +220,22 @@ fn count_matches(r: &Regex, s: &str) -> usize {
 }
 
 /// Reject LLM output that drifted (answered the prompt, echoed context, hallucinated): returns `raw` then.
+/// Tolerated: spoken numbers written as digits (only when the raw text has number words), and contractions.
 pub fn guard_output(raw: &str, hyp: &str) -> String {
     static ART: OnceLock<Regex> = OnceLock::new();
     let art = ART.get_or_init(|| re(r"\w-\s?['\u{2019} ]?t\b"));
-    let r = norm_words(raw);
-    let h = norm_words(hyp);
+    let rt = guard_tokens(raw);
+    let ht = guard_tokens(hyp);
+    let raw_digits: HashSet<String> = rt.iter().filter(|t| t.1 == TokKind::Digit).map(|t| t.0.clone()).collect();
+    let r = canonical(&rt, &raw_digits);
+    // New digits are only excused when the speaker said numbers; otherwise they count as novel words.
+    let h = if rt.iter().any(|t| t.1 == TokKind::Number) {
+        canonical(&ht, &raw_digits)
+    } else {
+        let lit: Vec<(String, TokKind)> =
+            ht.into_iter().map(|(w, k)| (w, if k == TokKind::Digit { TokKind::Word } else { k })).collect();
+        canonical(&lit, &raw_digits)
+    };
     let novel = (h.len() - lcs(&r, &h).min(h.len())) as f64 / (h.len().max(1)) as f64;
     let hw = hyp.split_whitespace().count() as f64;
     let rw = raw.split_whitespace().count() as f64;
@@ -327,6 +435,28 @@ mod tests {
         assert_eq!(guard_output("what the shit is this", "What the heck is this"), "what the shit is this");
         assert_eq!(guard_output("dont go", "don-'t go"), "dont go");
         assert_eq!(fix_artifacts("don-'t"), "don't");
+    }
+
+    #[test]
+    fn guard_numbers_and_contractions() {
+        let pass = |r: &str, h: &str| guard_output(r, h) == h;
+        assert!(pass("there are three hundred sixty five days in a year", "There are 365 days in a year."));
+        assert!(pass("the battle was in eighteen thirty", "The battle was in 1830."));
+        assert!(pass("it costs twenty dollars", "It costs $20."));
+        assert!(pass("meet me at two thirty pm", "Meet me at 2:30 p.m."));
+        assert!(pass("on the twenty first of may", "On the 21st of May."));
+        assert!(pass("one of them is here", "One of them is here."));
+        assert!(pass("meet at one", "Meet at 1."));
+        assert!(pass("the first of may", "The 1st of May."));
+        assert!(!pass("meet at noon", "Meet at 1."));
+        assert!(pass("I have 3 cats", "I have 3 cats."));
+        assert!(!pass("I have 3 cats", "I have 4 cats."));
+        assert!(!pass("send it to 3 people in five days", "Send it to 7 people in 5 days."));
+        assert!(pass("whats your name", "What's your name?"));
+        assert!(pass("i dont know", "I do not know."));
+        assert!(pass("im gonna be late", "I'm going to be late."));
+        assert!(!pass("couldn't tell us that", "Could you tell us that?"));
+        assert!(!pass("what the shit is this", "What the heck is this?"));
     }
 
     #[test]

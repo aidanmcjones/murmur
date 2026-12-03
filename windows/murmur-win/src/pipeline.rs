@@ -11,8 +11,8 @@ pub struct Ctx {
     /// Process image name of the focused app, e.g. "notepad.exe".
     pub exe: String,
     pub app_name: String,
-    /// Text before the caret in the focused field (for the leading-space rule).
-    pub before: String,
+    /// Text before the caret in the focused field (None = unreadable, "" = empty field), for the join rules.
+    pub before: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -60,7 +60,8 @@ pub fn run(samples: &[f32], ctx: &Ctx, cfg: &Config, dict: &[DictEntry], llm_tim
     let (cleaned, mode) = clean(&raw, &vocab, ctx, cfg, llm_timeout);
     let t2 = Instant::now();
     log(&format!("pipeline: cleanup {mode} {}ms len={}", (t2 - t1).as_millis(), cleaned.chars().count()));
-    let final_text = dictionary::finalize(&cleaned, &ctx.before, dict);
+    // Text after the caret is not probed on Windows yet (None = unknown).
+    let final_text = dictionary::finalize(&cleaned, ctx.before.as_deref(), None, dict, &vocab);
     Ok(Some(PipelineResult {
         raw,
         cleaned,

@@ -14,8 +14,11 @@ let package = Package(
             path: "Sources/Murmur",
             resources: [
                 .copy("Resources/cleanup_prompt.txt"),
+                .copy("Resources/s1_system_prompt.txt"),
                 .copy("Resources/styles.json"),
                 .copy("Resources/fewshot.json"),
+                .copy("Resources/propers.txt"),
+                .copy("Resources/firstnames.txt"),
             ]
         )
     ]

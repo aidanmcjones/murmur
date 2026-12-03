@@ -12,14 +12,17 @@ pub struct DictEntry {
     /// Rule created from an accepted suggestion / manual add: also matched fuzzily.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub learned: Option<bool>,
+    /// Added automatically after the same correction was seen 3 times (macOS adaptive vocabulary); prunable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<bool>,
 }
 
 impl DictEntry {
     pub fn term(phrase: &str) -> DictEntry {
-        DictEntry { phrase: phrase.into(), replacement: None, learned: None }
+        DictEntry { phrase: phrase.into(), replacement: None, learned: None, auto: None }
     }
     pub fn learned(phrase: &str, replacement: &str) -> DictEntry {
-        DictEntry { phrase: phrase.into(), replacement: Some(replacement.into()), learned: Some(true) }
+        DictEntry { phrase: phrase.into(), replacement: Some(replacement.into()), learned: Some(true), auto: None }
     }
 }
 
@@ -49,7 +52,7 @@ pub mod fuzzy {
         matches!(&e.replacement, Some(r) if !r.is_empty()) && e.learned == Some(true)
     }
 
-    fn word_ranges(text: &str) -> Vec<(usize, usize)> {
+    pub(crate) fn word_ranges(text: &str) -> Vec<(usize, usize)> {
         let mut out = vec![];
         let mut start: Option<usize> = None;
         for (i, c) in text.char_indices() {
@@ -138,15 +141,12 @@ pub fn apply_dictionary(text: &str, entries: &[DictEntry]) -> String {
     t
 }
 
-/// Adds a leading space when pasting right after non-whitespace text.
-pub fn finalize(text: &str, before: &str, dictionary: &[DictEntry]) -> String {
-    let mut t = apply_dictionary(text, dictionary);
-    if let Some(last) = before.chars().last() {
-        if !last.is_whitespace() && !t.is_empty() {
-            t = format!(" {t}");
-        }
-    }
-    t
+/// Single exit for every mode: dictionary -> vocabulary snap (terms + names around the caret) -> punctuation polish
+/// -> join with the text around the caret (`before`/`after` None = unreadable). `vocab` terms keep their case in the join.
+pub fn finalize(text: &str, before: Option<&str>, after: Option<&str>, dictionary: &[DictEntry], vocab: &[String]) -> String {
+    let snapped = crate::snap::apply(&apply_dictionary(text, dictionary), vocab, &crate::snap::harvest(before, after));
+    let t = crate::punct::polish(&snapped, vocab);
+    crate::join::fit(&t, before, after, vocab)
 }
 
 /// Terms handed to the cleanup LLM: plain vocabulary spellings (replacements are applied after cleanup).
@@ -211,23 +211,24 @@ mod tests {
         for (i, want) in cases {
             assert_eq!(apply_dictionary(i, &dict), want, "input {i}");
         }
-        let hand = apply_dictionary("say Colab tree", &[DictEntry { phrase: "collab tree".into(), replacement: Some("Kolabtree".into()), learned: None }]);
+        let hand = apply_dictionary("say Colab tree", &[DictEntry { phrase: "collab tree".into(), replacement: Some("Kolabtree".into()), learned: None, auto: None }]);
         assert_eq!(hand, "say Colab tree");
     }
 
     #[test]
     fn exact_is_whole_word_and_case_insensitive() {
-        let d = vec![DictEntry { phrase: "murmur".into(), replacement: Some("Murmur".into()), learned: None }];
+        let d = vec![DictEntry { phrase: "murmur".into(), replacement: Some("Murmur".into()), learned: None, auto: None }];
         assert_eq!(apply_dictionary("a MURMUR and murmurs", &d), "a Murmur and murmurs");
-        let d2 = vec![DictEntry { phrase: "c++".into(), replacement: Some("C plus plus".into()), learned: None }];
+        let d2 = vec![DictEntry { phrase: "c++".into(), replacement: Some("C plus plus".into()), learned: None, auto: None }];
         assert_eq!(apply_dictionary("I like c++ a lot", &d2), "I like C plus plus a lot");
     }
 
     #[test]
     fn finalize_spacing() {
-        assert_eq!(finalize("Hello", "foo", &[]), " Hello");
-        assert_eq!(finalize("Hello", "foo ", &[]), "Hello");
-        assert_eq!(finalize("Hello", "", &[]), "Hello");
+        assert_eq!(finalize("Hello", Some("foo."), None, &[], &[]), " Hello");
+        assert_eq!(finalize("Hello", Some("foo. "), None, &[], &[]), "Hello");
+        assert_eq!(finalize("Hello", Some(""), None, &[], &[]), "Hello");
+        assert_eq!(finalize("Hello", None, None, &[], &[]), "Hello");
     }
 
     #[test]
@@ -239,5 +240,18 @@ mod tests {
         let json = dictionary_to_json(&e);
         assert_eq!(parse_dictionary(&json), e);
         assert!(json.contains("\"learned\": true"));
+    }
+
+    #[test]
+    fn auto_field_round_trip() {
+        let mut a = DictEntry::learned("collab tree", "Kolabtree");
+        a.auto = Some(true);
+        let e = vec![a, DictEntry::term("Niu")];
+        let json = dictionary_to_json(&e);
+        assert!(json.contains("\"auto\": true"));
+        assert_eq!(json.matches("\"auto\"").count(), 1);
+        assert_eq!(parse_dictionary(&json), e);
+        let legacy = parse_dictionary(r#"[{"phrase":"Old","learned":true}]"#);
+        assert_eq!(legacy[0].auto, None);
     }
 }

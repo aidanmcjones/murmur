@@ -66,7 +66,7 @@ fn transcribe(args: &[String]) -> i32 {
         cfg.provider = "none".into();
     }
     let exe = arg_val(args, "--app").unwrap_or_default();
-    let ctx = pipeline::Ctx { app_name: exe.trim_end_matches(".exe").to_string(), exe, before: arg_val(args, "--before").unwrap_or_default() };
+    let ctx = pipeline::Ctx { app_name: exe.trim_end_matches(".exe").to_string(), exe, before: arg_val(args, "--before") };
     let dict = util::load_dictionary();
     util::log(&format!("transcribe: {} samples loaded", samples.len()));
     match pipeline::run(&samples, &ctx, &cfg, &dict, std::time::Duration::from_secs(30)) {

@@ -1,10 +1,13 @@
 //! Platform-independent core of Murmur (Windows port). Ported from the Swift sources
-//! (Cleanup.swift, Pipeline.swift, Settings.swift, VocabLearner.swift, VocabRules.swift, ReplayModel.swift).
+//! (Cleanup.swift, Pipeline.swift, Join.swift, Settings.swift, VocabLearner.swift, VocabRules.swift, ReplayModel.swift).
 
 pub mod cleanup;
 pub mod config;
 pub mod dictionary;
+pub mod join;
+pub mod punct;
 pub mod replay;
+pub mod snap;
 pub mod spell;
 pub mod vocab;
 

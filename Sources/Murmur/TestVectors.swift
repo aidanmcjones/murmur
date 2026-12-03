@@ -49,6 +49,48 @@ enum TestVectors {
         }
     }
 
+    // MARK: LLM drift guard (raw, LLM output) -> Cleanup.guardOutput
+    static let guardRows: [(String, String)] = [
+        ("um so the launch is moved to friday uh i think", "The launch is moved to Friday, I think."),
+        ("um so the launch is moved to friday uh i think", "Sure! Here is a poem about launches and so on and on."),
+        ("what the shit is this", "What the heck is this?"),
+        ("dont go", "don-'t go"),
+        // numbers: spoken numbers may become digits of any size
+        ("there are three hundred sixty five days in a year", "There are 365 days in a year."),
+        ("Don't block Microsoft three sixty-five.", "Don't block Microsoft 365."),
+        ("the battle was in eighteen thirty", "The battle was in 1830."),
+        ("it costs twenty dollars", "It costs $20."),
+        ("about fifty percent of them", "About 50% of them."),
+        ("meet me at two thirty pm", "Meet me at 2:30 p.m."),
+        ("on the twenty first of may", "On the 21st of May."),
+        ("one of them is here", "One of them is here."),
+        ("meet at one", "Meet at 1."),
+        ("see you at one pm", "See you at 1 p.m."),
+        ("the first of may", "The 1st of May."),
+        ("on the second floor", "On the 2nd floor."),
+        ("meet at noon", "Meet at 1."),
+        ("we need two thousand five hundred units", "We need 2,500 units."),
+        // numerals already in the raw text are not novel; new ones are unless numbers were spoken
+        ("I have 3 cats", "I have 3 cats."),
+        ("I have 3 cats", "I have 4 cats."),
+        ("I have 3 cats in my house", "I have 3 cats and 12 dogs in my house."),
+        ("send it to 3 people in five days", "Send it to 7 people in 5 days."),
+        // contractions either way, with or without the apostrophe
+        ("what is your name", "What's your name?"),
+        ("whats your name", "What's your name?"),
+        ("i dont know", "I do not know."),
+        ("we cannot go", "We can't go."),
+        ("im gonna be late", "I'm going to be late."),
+        ("Are you sure you aren't missing something?", "Are you sure you're not missing something?"),
+        ("they're here and we'll see", "They are here and we will see."),
+        // still rejected: rewording and meaning changes
+        ("What your plan is for the overnight run, be thorough.", "What's your plan for the overnight run? Be thorough."),
+        ("couldn't tell us that", "Could you tell us that?"),
+    ]
+    static func guardCases() -> [[String: Any]] {
+        guardRows.map { raw, hyp in ["raw": raw, "hyp": hyp, "expected": Cleanup.guardOutput(raw: raw, hyp: hyp)] }
+    }
+
     // MARK: learn
     static let candidatePairs: [(String, String)] = [
         ("take control of my collab tree tab", "take control of my Kolabtree tab"),
@@ -351,6 +393,9 @@ enum TestVectors {
             ([e("swift ui", "SwiftUI", learned: true)], "swift-ui, swift ui, swiftui", ""),
             ([e("home brew", "Homebrew", learned: true)], "Home Brew works", ""),
             ([e("web hook", "webhook", learned: true)], "the web hook fires", "ok"),
+            // vocabulary snap (terms and names in `before`)
+            ([e("Kolabtree", nil)], "take control of my Colabtree tab", ""),
+            ([], "ask waldren about it", "Notes from Dr. Waldron. "),
         ]
         return rows.map { entries, input, before in
             var ej: [[String: Any]] = []
@@ -360,7 +405,200 @@ enum TestVectors {
                 ej.append(d)
             }
             return ["entries": ej, "input": input, "before": before,
-                    "expected": Post.finalize(input, before: before, dictionary: entries)]
+                    "expected": Post.finalize(input, before: before, after: nil, dictionary: entries)]
+        }
+    }
+
+    // MARK: join (Punct.polish + Join.fit via Post.finalize; empty dictionary)
+    static let joinRows: [(String, String?, String?, [String])] = [
+        // mid-sentence: lowercase a sentence-case common word
+        ("Grocery store.", "I went to the ", " and bought milk.", []),
+        ("Then we left early", "We ate,", nil, []),
+        ("The results were clear", "see e.g. ", nil, []),
+        ("Hello there", "she said ", nil, []),
+        ("Don't forget the milk", "and ", nil, []),
+        // kept: proper nouns, I, acronyms, vocabulary, internal capitals, digits
+        ("Friday works for me", "Let's meet on ", nil, []),
+        ("John said hi", "I asked ", nil, []),
+        ("Texas is big", "We drove through ", nil, []),
+        ("John's car is red", "then ", nil, []),
+        ("I think so", "and ", nil, []),
+        ("I'm here now", "well, ", nil, []),
+        ("NASA called again", "then ", nil, []),
+        ("Murmur works well", "I think ", nil, ["Murmur"]),
+        ("Murmur works well", "I think ", nil, []),
+        ("Covid19 cases rose", "the ", nil, []),
+        // start of a sentence / field / line / bullet
+        ("the plan", "Hello. ", nil, []),
+        ("the plan", "Hello.", nil, []),
+        ("the plan", "Really?\" ", nil, []),
+        ("the plan", "", nil, []),
+        ("the plan", "Line one\n", nil, []),
+        ("buy milk", "- ", nil, []),
+        ("buy milk", "notes\n  * ", nil, []),
+        ("buy milk", "1. ", nil, []),
+        ("buy milk", "2)", nil, []),
+        ("iPhone sales rose", "Done. ", nil, []),
+        // neutral and unknown
+        ("The end is near", "quote\" ", nil, []),
+        ("the plan", nil, nil, []),
+        ("Grocery store.", nil, nil, []),
+        ("Grocery store", nil, "and more", []),
+        // leading space rules
+        ("hello world", "(", nil, []),
+        ("Hello world", "say \u{201C}", nil, []),
+        (", and more", "word", nil, []),
+        ("the plan", "word", nil, []),
+        ("Then it broke", "it worked \u{2014}", nil, []),
+        // trailing punctuation and space from `after`
+        ("We should go now.", "", " because it rains", []),
+        ("It costs five dollars.", "", " 10 more", []),
+        ("We should go now.", "", ", but later", []),
+        ("Is it done?", "", "? yes", []),
+        ("We should go now.", "", "\nNext line", []),
+        ("We meet at 5 a.m.", "", " tomorrow", []),
+        ("Bring pens, paper, etc.", "", " and more", []),
+        ("Wait for it...", "", " then go", []),
+        ("we should go now", "Hello ", "Thanks", []),
+        ("we should go now", "", "(maybe)", []),
+        ("we should go now", "", " later", []),
+        // Punct.polish
+        ("It reached neurodegeneration. based on the data", nil, nil, []),
+        ("I like KG. with just one", nil, nil, []),
+        ("Ask Dr Nieu about it", nil, nil, []),
+        ("Ask Mrs Smith today", nil, nil, []),
+        ("Use the tool, i.e. the hammer", nil, nil, []),
+        ("Meet at 9 a.m. then lunch", nil, nil, []),
+        ("Bring pens etc. and paper", nil, nil, []),
+        ("It is in the U.S. now", nil, nil, []),
+        ("It ended... and then", nil, nil, []),
+        ("This works. We should ship it", nil, nil, []),
+        ("This works. Ship it", nil, nil, []),
+        ("Ask Dr. Nieu about the plan", nil, nil, []),
+        ("Sounds good.", nil, nil, []),
+        ("Thanks.", nil, nil, []),
+        ("Wait...", nil, nil, []),
+        ("No.", nil, nil, []),
+        ("Hi. Thanks.", nil, nil, []),
+        ("We should go now.", nil, nil, []),
+        ("Well,, yes it is", nil, nil, []),
+        ("We are done,.", nil, nil, []),
+        ("We are done, .", nil, nil, []),
+        ("Really;?", nil, nil, []),
+        ("Stop.. now please", nil, nil, []),
+        ("Wait... ok then", nil, nil, []),
+        // review fixes (d6511ae): start keeps addresses, domains and identifiers as typed
+        ("me@example.com is my email", "Hello. ", nil, []),
+        ("example.com is down", "Hello. ", nil, []),
+        ("foo_bar is the name", "Hello. ", nil, []),
+        ("src/main is the path", "Hello. ", nil, []),
+        ("3d printing works", "Hello. ", nil, []),
+        ("wait... then go", "Hello. ", nil, []),
+        ("done. we left", "", nil, []),
+        // ".." collapses only after a letter and before whitespace/end
+        ("Open ../src now", nil, nil, []),
+        ("Run cd .. now", nil, nil, []),
+        ("Type cd ..", nil, nil, []),
+        ("We stopped.. then left", nil, nil, []),
+        // "[,;:] [.!?]" collapses only when the terminal ends a word
+        ("Set it to: .5 please", nil, nil, []),
+        ("We are done, ... maybe", nil, nil, []),
+        // first names that are also words keep their capital when addressed
+        ("Mark, can you check", "Hi, ", nil, []),
+        ("Bill, please call", "Hi, ", nil, []),
+        ("Mark the date", "Hi, ", nil, []),
+        ("Bill the client", "then ", nil, []),
+        // a leading "." glues left only when it ends a word
+        (".gitignore", "See", nil, []),
+        ("... and then", "wait", nil, []),
+        (". Then go", "done", nil, []),
+        // pause periods kept before code tokens and vocabulary
+        ("Run the tests. npm test", nil, nil, ["npm"]),
+        ("Run the tests. npm test", nil, nil, []),
+        ("Open the file. main.swift has it", nil, nil, []),
+        ("Check the var. foo_bar is set", nil, nil, []),
+        ("Use the flag. --verbose works", nil, nil, []),
+        ("Install it. pip3 works", nil, nil, []),
+        ("It is fine. then. we go", nil, nil, []),
+        // two-word fragments led by a pronoun keep their period
+        ("I agree.", nil, nil, []),
+        ("We agree.", nil, nil, []),
+        ("It works.", nil, nil, []),
+        ("Agreed.", nil, nil, []),
+        ("Sounds great.", nil, nil, []),
+        // common mid-sentence starters pin NSSpellChecker vs the Windows word list
+        ("And then we left", "I said ", nil, []),
+        ("But not today", "I said ", nil, []),
+        ("The plan works", "I said ", nil, []),
+        ("Then we left", "I said ", nil, []),
+        ("Also bring milk", "I said ", nil, []),
+        ("Maybe later", "I said ", nil, []),
+        ("Because it rained", "I said ", nil, []),
+        ("Which one works", "I said ", nil, []),
+        ("So we left", "I said ", nil, []),
+        ("If it rains", "I said ", nil, []),
+        ("When it rains", "I said ", nil, []),
+        ("We left early", "I said ", nil, []),
+        ("It rained", "I said ", nil, []),
+        ("This works", "I said ", nil, []),
+        ("That works", "I said ", nil, []),
+        ("My car broke", "I said ", nil, []),
+        ("Our team won", "I said ", nil, []),
+        ("Some people left", "I said ", nil, []),
+        ("All good here", "I said ", nil, []),
+        ("Just a minute", "I said ", nil, []),
+        ("So, we left", "I said ", nil, []),
+    ]
+
+    static func joinCases() -> [[String: Any]] {
+        joinRows.map { input, before, after, vocab in
+            ["input": input, "before": before.map { $0 as Any } ?? NSNull(), "after": after.map { $0 as Any } ?? NSNull(),
+             "vocab": vocab, "expected": Post.finalize(input, before: before, after: after, dictionary: [], vocab: vocab)]
+        }
+    }
+
+    // MARK: snap (Snap.apply with terms + Snap.harvest(before, after) context names)
+    static let snapRows: [([String], String?, String?, String)] = [
+        (["Kolabtree"], nil, nil, "take control of my Colabtree tab"),
+        (["Kolabtree"], nil, nil, "take control of my colab tree tab"),
+        (["Kolabtree"], nil, nil, "kolabtree is a site"),
+        (["Kolabtree"], nil, nil, "the Kolabtre3 tab"),
+        (["Niu"], nil, nil, "I knew it was new and nice"),
+        (["Niu"], nil, nil, "ask Nieu about it"),
+        (["Kubernetes"], nil, nil, "deploy with kubernetis now"),
+        (["Kubernetes", "Kolabtree"], nil, nil, "Kolabtree and Kubernetes"),
+        (["Supabase"], nil, nil, "log in to supabace today"),
+        (["Claude Code"], nil, nil, "open claudcode now"),
+        (["Claude Code"], nil, nil, "open claudecode now"),
+        ([], "Notes from Dr. Waldron on Monday.", nil, "ask waldren about it"),
+        ([], "Notes from Dr. Waldron on Monday.", nil, "the walled garden"),
+        ([], nil, "Regards, Okonkwo", "thanks okonkwa"),
+        ([], "see the kubectl docs", nil, "run kubectel get pods"),
+        (["Kolabtree"], "Dr. Waldron", nil, "my colabtree and waldren notes"),
+        // inflections of a term or context name stay
+        (["Kolabtree"], nil, nil, "two Kolabtrees and a Kolabtree's tab"),
+        ([], "Notes from Dr. Waldron.", nil, "the Waldrons came"),
+        // URLs, paths, emails, identifiers
+        (["Kolabtree"], nil, nil, "visit colabtree.com or colabtree/x or my_colabtree now"),
+        ([], "Notes from Dr. Waldron.", nil, "mail x.waldren@y.com"),
+        ([], "see Waldren.io and Waldren.io", nil, "ask waldran today"),
+        // similar names spelled differently; repeated lowercase context terms
+        ([], "Stephen said hi.", nil, "ask Steven and Stefan"),
+        ([], "Stephen said hi. Stephen again.", nil, "ask Steven and Stefan"),
+        ([], "kubectl get pods; kubectl apply", nil, "run kubectel get pods"),
+        // short names: a one-vowel difference is a different name (no snap); long names still snap on a vowel slip
+        ([], "Notes from Allen.", nil, "ask ellen and Ellen today"),
+        ([], "Karen said hi.", nil, "ask karin and Karin today"),
+        (["Nolan"], nil, nil, "ask nolen and Nolen today"),
+        ([], "Dr. Waldron", nil, "ask waldren today"),
+        // long names: the first vowel never gets the half cost
+        ([], "Elizabeth said hi.", nil, "ask alizabeth today"),
+    ]
+
+    static func snapCases() -> [[String: Any]] {
+        snapRows.map { terms, before, after, input in
+            ["terms": terms, "before": before.map { $0 as Any } ?? NSNull(), "after": after.map { $0 as Any } ?? NSNull(),
+             "input": input, "expected": Snap.apply(input, terms: terms, context: Snap.harvest(before: before, after: after))]
         }
     }
 
@@ -370,7 +608,8 @@ enum TestVectors {
     }
 
     static func all() -> [(String, [[String: Any]])] {
-        [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases())]
+        [("cleanup.json", cleanupCases()), ("learn.json", learnCases()), ("dictionary.json", dictCases()),
+         ("join.json", joinCases()), ("guard.json", guardCases()), ("snap.json", snapCases())]
     }
 
     static func dump(dir: String) -> Int32 {
@@ -419,7 +658,20 @@ enum TestVectors {
                         guard let ph = r["phrase"] as? String else { fail("\(name)[\(i)]: entry without phrase"); continue }
                         es.append(DictEntry(phrase: ph, replacement: r["replacement"] as? String, learned: r["learned"] as? Bool))
                     }
-                    got = Post.finalize(input, before: before, dictionary: es)
+                    got = Post.finalize(input, before: before, after: nil, dictionary: es)
+                case "join.json":
+                    guard let input = c["input"] as? String, let vocab = c["vocab"] as? [String],
+                          c["before"] is String || c["before"] is NSNull, c["after"] is String || c["after"] is NSNull else {
+                        fail("\(name)[\(i)]: missing input, vocab, before or after"); continue
+                    }
+                    got = Post.finalize(input, before: c["before"] as? String, after: c["after"] as? String,
+                                        dictionary: [], vocab: vocab)
+                case "snap.json":
+                    guard let input = c["input"] as? String, let terms = c["terms"] as? [String],
+                          c["before"] is String || c["before"] is NSNull, c["after"] is String || c["after"] is NSNull else {
+                        fail("\(name)[\(i)]: missing input, terms, before or after"); continue
+                    }
+                    got = Snap.apply(input, terms: terms, context: Snap.harvest(before: c["before"] as? String, after: c["after"] as? String))
                 default:
                     guard i < fresh.count else { fail("\(name)[\(i)]: extra case"); continue }
                     got = fresh[i]["expected"] ?? NSNull()

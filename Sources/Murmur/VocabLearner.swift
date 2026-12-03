@@ -349,7 +349,7 @@ enum VocabDiff {
         // Hand-written single-word replacement must not match fuzzily.
         let hand = Post.applyDictionary("say Colab tree", [DictEntry(phrase: "collab tree", replacement: "Kolabtree")])
         if hand == "say Colab tree" { print("PASS fuzzy-hand-written-exact-only") } else { fails += 1; print("FAIL fuzzy-hand-written: \(hand)") }
-        fails += ReplayModel.selfTest() + AXRead.selfTest() + ruleSelfTest()
+        fails += ReplayModel.selfTest() + AXRead.selfTest() + ruleSelfTest() + Snap.selfTest() + VocabStats.selfTest()
         print(fails == 0 ? "ALL PASS" : "\(fails) FAILED")
         return fails == 0 ? 0 : 1
     }
@@ -618,6 +618,14 @@ final class VocabLearner {
         }
     }
 
+    /// The last paste when the current watch is still on `bundleId` and no key or mouse event touched it since:
+    /// the caret then sits right after it, so it stands in for an unreadable `before`. Call before `stop`.
+    func untouchedPaste(bundleId: String) -> String? {
+        guard watching, !bundleId.isEmpty, bundleId == self.bundleId, !pasted.isEmpty,
+              let r = replay, r.untouched else { return nil }
+        return pasted
+    }
+
     /// Ends the current watch (new dictation, focus moved, timeout). Evaluates once if there are pending edits.
     func stop(evaluate: Bool = false) {
         generation += 1
@@ -643,6 +651,8 @@ final class VocabLearner {
 
     func observeKey(code: Int, flags: CGEventFlags, event: CGEvent) {
         guard watching, tiers.contains("replay") else { return }
+        // Murmur's own synthetic Cmd+V (Inserter) reaches the tap after the watch starts: not a user edit.
+        if event.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid()) { return }
         if IsSecureEventInputEnabled() { stop(); return }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
             replay?.apply(.unsupported); return
@@ -821,6 +831,19 @@ final class VocabLearner {
         if let l = lastSuggested, l.pair == key, Date().timeIntervalSince(l.at) < 60 { return }
         lastSuggested = (key, Date())
         let app = bundleId
+        let rej = Settings.rejectedPairs
+        let auto = VocabStats.update { s -> Bool in
+            let n = s.recordCorrection(heard: c.heard, wanted: c.wanted)
+            let go = s.shouldAutoAdd(heard: c.heard, wanted: c.wanted, count: n, rejected: rej)
+            if go { s.touch(Fuzzy.norm(c.wanted), now: Date(), hit: false) }
+            return go
+        }
+        if auto {
+            let n = UserDictionary.addLearned(heard: c.heard, wanted: c.wanted, auto: true)
+            DebugLog.log("learn: auto-added \(c.heard) -> \(c.wanted) (+\(n)) on 3rd sighting")
+            logHistory("vocab-auto", c, app)
+            return
+        }
         DebugLog.log("learn: suggest \(c.heard) -> \(c.wanted)")
         logHistory("vocab-suggest", c, app)
         SuggestionPanel.show(heard: c.heard, wanted: c.wanted) { action in
@@ -830,6 +853,8 @@ final class VocabLearner {
                 DebugLog.log("learn: accepted \(c.heard) -> \(c.wanted) (+\(n))")
                 self.logHistory("vocab-add", c, app)
             case .dismiss, .timeout:
+                // Only an explicit dismiss blocks the 3rd-sighting auto-add; a timeout does not.
+                if action == .dismiss { VocabStats.update { $0.dismiss(heard: c.heard, wanted: c.wanted) } }
                 DebugLog.log("learn: dismissed \(c.heard) -> \(c.wanted)")
                 self.logHistory("vocab-dismiss", c, app)
             case .never:
