@@ -56,6 +56,8 @@ final class AudioRecorder {
     var onLimit: (() -> Void)?
     static let maxSeconds: TimeInterval = 360
     private var generation = 0
+    private var restarts = 0
+    private static let maxRestarts = 3
 
     /// Starts capture on a fresh engine, retrying once.
     ///
@@ -67,7 +69,8 @@ final class AudioRecorder {
         guard !running else { return true }
         lastError = nil
         lock.lock(); samples.removeAll(keepingCapacity: true); lock.unlock()
-        guard startEngine() || startEngine() else { return false }
+        guard startEngineWithRetry() else { return false }
+        restarts = 0
         running = true
         generation += 1
         let g = generation
@@ -76,6 +79,14 @@ final class AudioRecorder {
             self.onLimit?()
         }
         return true
+    }
+
+    /// A Bluetooth mic can report a 0 Hz format for a moment while its profile switches, so the
+    /// second attempt waits briefly instead of failing the same way.
+    private func startEngineWithRetry() -> Bool {
+        if startEngine() { return true }
+        usleep(150_000)
+        return startEngine()
     }
 
     /// Builds an engine, taps its input and starts it. Appends to `samples` without clearing,
@@ -117,7 +128,10 @@ final class AudioRecorder {
         engine = eng
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main
-        ) { [weak self] _ in self?.restartAfterConfigChange(eng) }
+        ) { [weak self, weak eng] _ in
+            guard let eng else { return }
+            self?.restartAfterConfigChange(eng)
+        }
         return true
     }
 
@@ -125,20 +139,27 @@ final class AudioRecorder {
     /// profile switch, mic unplugged). Rebuild so the recording keeps going.
     private func restartAfterConfigChange(_ eng: AVAudioEngine) {
         guard running, engine === eng else { return }
-        DebugLog.log("audio config changed mid-recording; restarting engine")
+        restarts += 1
+        DebugLog.log("audio config changed mid-recording; restarting engine (#\(restarts))")
         teardown()
-        if !startEngine() && !startEngine() {
-            DebugLog.log("restart after config change failed; ending recording")
-            onLimit?()
+        // A device that reconfigures on every new engine would otherwise loop forever.
+        if restarts > Self.maxRestarts {
+            lastError = "Microphone keeps changing; recording stopped"
+        } else if startEngineWithRetry() {
+            return
         }
+        DebugLog.log("restart after config change failed; ending recording: \(lastError ?? "")")
+        Toast.show(lastError ?? "Microphone disconnected", seconds: 4)
+        onLimit?()
     }
 
     private func teardown() {
         if let o = configObserver { NotificationCenter.default.removeObserver(o) }
         configObserver = nil
         if let eng = engine {
-            eng.inputNode.removeTap(onBus: 0)
-            eng.stop()
+            if let exc = ObjCCatch({ eng.inputNode.removeTap(onBus: 0); eng.stop() }) {
+                DebugLog.log("teardown raised \(exc.name.rawValue): \(exc.reason ?? "")")
+            }
         }
         engine = nil
     }
