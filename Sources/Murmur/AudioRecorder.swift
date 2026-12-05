@@ -1,4 +1,5 @@
 import AVFoundation
+import ObjCCatch
 
 enum Resample {
     static let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
@@ -28,8 +29,20 @@ enum Resample {
     }
 }
 
+/// Converter keyed on the format the tap actually delivers. Only touched from the tap's
+/// render thread, which calls serially, so it needs no lock.
+private final class ConverterCache {
+    private var conv: AVAudioConverter?
+    func converter(for fmt: AVAudioFormat) -> AVAudioConverter? {
+        if let c = conv, c.inputFormat == fmt { return c }
+        conv = AVAudioConverter(from: fmt, to: Resample.target)
+        return conv
+    }
+}
+
 final class AudioRecorder {
-    private var engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
+    private var configObserver: NSObjectProtocol?
     /// Last start failure, for the user-facing message.
     private(set) var lastError: String?
     private let lock = NSLock()
@@ -38,41 +51,23 @@ final class AudioRecorder {
     var onLevel: ((Float) -> Void)?
     /// Fired on main per buffer with (rms, total sample count after this buffer).
     var onBuffer: ((Float, Int) -> Void)?
-    /// Fired on main when the max duration is hit; the owner should run its normal stop path.
+    /// Fired on main when capture has to end early (max duration hit, or the input device
+    /// vanished mid-recording); the owner should run its normal stop path.
     var onLimit: (() -> Void)?
     static let maxSeconds: TimeInterval = 360
     private var generation = 0
 
-    /// Starts capture; on failure rebuilds the engine (stale device/format after route changes) and retries once.
+    /// Starts capture on a fresh engine, retrying once.
+    ///
+    /// A fresh engine every time matters: AVAudioEngine caches the input device's format, and a
+    /// Bluetooth headset (AirPods, Beats) switches from 48 kHz to 16/24 kHz the moment its mic
+    /// opens. Reusing the old engine then hands installTap a stale format, and AVAudioEngine
+    /// raises an Objective-C exception that Swift cannot catch (crash 2026-12-05).
     func start() -> Bool {
         guard !running else { return true }
-        if startOnce() { return true }
-        engine = AVAudioEngine()
-        return startOnce()
-    }
-
-    private func startOnce() -> Bool {
+        lastError = nil
         lock.lock(); samples.removeAll(keepingCapacity: true); lock.unlock()
-        let input = engine.inputNode
-        let fmt = input.outputFormat(forBus: 0)
-        guard fmt.sampleRate > 0, let conv = AVAudioConverter(from: fmt, to: Resample.target) else {
-            DebugLog.log("recorder start failed: bad input format \(fmt)"); return false
-        }
-        input.installTap(onBus: 0, bufferSize: 2048, format: fmt) { [weak self] buf, _ in
-            guard let self else { return }
-            let out = Resample.to16kMono(conv, buf)
-            if out.isEmpty { return }
-            self.lock.lock(); self.samples.append(contentsOf: out); let n = self.samples.count; self.lock.unlock()
-            let level = SpeechGate.rms(out[...])
-            DispatchQueue.main.async { self.onLevel?(level); self.onBuffer?(level, n) }
-        }
-        do { try engine.start() } catch {
-            DebugLog.log("engine.start failed: \(error)")
-            lastError = (error as NSError).code == 2003329396
-                ? "macOS couldn't start the microphone (out of locked memory; large local models loaded?)"
-                : "Microphone failed to start (\((error as NSError).code))"
-            input.removeTap(onBus: 0); return false
-        }
+        guard startEngine() || startEngine() else { return false }
         running = true
         generation += 1
         let g = generation
@@ -83,6 +78,71 @@ final class AudioRecorder {
         return true
     }
 
+    /// Builds an engine, taps its input and starts it. Appends to `samples` without clearing,
+    /// so a mid-recording restart keeps what was already captured.
+    private func startEngine() -> Bool {
+        let eng = AVAudioEngine()
+        let input = eng.inputNode
+        let hw = input.inputFormat(forBus: 0)
+        guard hw.sampleRate > 0, hw.channelCount > 0 else {
+            DebugLog.log("recorder start failed: no usable input format \(hw)")
+            lastError = "No microphone input available"
+            return false
+        }
+        let cache = ConverterCache()
+        // format: nil taps in whatever format the node delivers, so it can never mismatch the
+        // hardware; the converter follows the buffer's real format.
+        let exc = ObjCCatch {
+            input.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buf, _ in
+                guard let self, let conv = cache.converter(for: buf.format) else { return }
+                let out = Resample.to16kMono(conv, buf)
+                if out.isEmpty { return }
+                self.lock.lock(); self.samples.append(contentsOf: out); let n = self.samples.count; self.lock.unlock()
+                let level = SpeechGate.rms(out[...])
+                DispatchQueue.main.async { self.onLevel?(level); self.onBuffer?(level, n) }
+            }
+        }
+        if let exc {
+            DebugLog.log("installTap raised \(exc.name.rawValue): \(exc.reason ?? "") hw=\(hw)")
+            lastError = "Microphone format changed; try again"
+            return false
+        }
+        do { try eng.start() } catch {
+            DebugLog.log("engine.start failed: \(error)")
+            lastError = (error as NSError).code == 2003329396
+                ? "macOS couldn't start the microphone (out of locked memory; large local models loaded?)"
+                : "Microphone failed to start (\((error as NSError).code))"
+            input.removeTap(onBus: 0); return false
+        }
+        engine = eng
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main
+        ) { [weak self] _ in self?.restartAfterConfigChange(eng) }
+        return true
+    }
+
+    /// The system stops the engine when the input device or its format changes (headset
+    /// profile switch, mic unplugged). Rebuild so the recording keeps going.
+    private func restartAfterConfigChange(_ eng: AVAudioEngine) {
+        guard running, engine === eng else { return }
+        DebugLog.log("audio config changed mid-recording; restarting engine")
+        teardown()
+        if !startEngine() && !startEngine() {
+            DebugLog.log("restart after config change failed; ending recording")
+            onLimit?()
+        }
+    }
+
+    private func teardown() {
+        if let o = configObserver { NotificationCenter.default.removeObserver(o) }
+        configObserver = nil
+        if let eng = engine {
+            eng.inputNode.removeTap(onBus: 0)
+            eng.stop()
+        }
+        engine = nil
+    }
+
     /// Thread-safe copy of the samples captured so far.
     func samplesSoFar() -> [Float] {
         lock.lock(); defer { lock.unlock() }
@@ -91,8 +151,7 @@ final class AudioRecorder {
 
     func stop() -> [Float] {
         guard running else { return [] }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        teardown()
         running = false
         lock.lock(); defer { lock.unlock() }
         return samples
